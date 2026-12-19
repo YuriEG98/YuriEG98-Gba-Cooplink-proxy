@@ -3,6 +3,7 @@ services:
     name: gba-cooplink-proxy
     runtime: node
     plan: free
+    region: frankfurt
     buildCommand: ""
     startCommand: node server.mjs
     healthCheckPath: /api/health
