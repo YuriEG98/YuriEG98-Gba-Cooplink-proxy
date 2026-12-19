@@ -1,0 +1,1 @@
+{"engines":{"node":">=18"},"name":"gba-cooplink-proxy","private":true,"scripts":{"start":"node server.mjs"},"type":"module"}
