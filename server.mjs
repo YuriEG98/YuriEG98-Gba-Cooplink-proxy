@@ -43,7 +43,28 @@ function stripHopByHop(headers) {
   return out;
 }
 
+// URI mal formada (sello 1321): antes llegaba al principal y
+// volvía un 520 de Cloudflare sin explicación. Se responde 400
+// JSON aquí, sin reenviar. Vale para HTTP y para el upgrade WS.
+function validRequestUri(uri) {
+  if (typeof uri !== "string" || !uri.startsWith("/") || uri.startsWith("//")) {
+    return false;
+  }
+  if (/[\u0000-\u0020\u007f]/.test(uri)) return false;
+  try {
+    decodeURIComponent(uri.split("?")[0]);
+  } catch {
+    return false;
+  }
+  return true;
+}
+function rejectBadUri(res) {
+  res.writeHead(400, { "content-type": "application/json" });
+  res.end(JSON.stringify({ error: "URI mal formada" }));
+}
+
 const server = http.createServer((req, res) => {
+  if (!validRequestUri(req.url)) { rejectBadUri(res); return; }
   const headers = { ...stripHopByHop(req.headers), host: PRIMARY.host };
   const request = LOCAL_HTTP ? http.request : https.request;
   const upstream = request(
@@ -89,6 +110,13 @@ const server = http.createServer((req, res) => {
 // de upgrade tal cual (el token viaja como subprotocolo). Aquí las
 // cabeceras connection/upgrade SÍ viajan: son el propio upgrade.
 server.on("upgrade", (req, socket, head) => {
+  if (!validRequestUri(req.url)) {
+    socket.write("HTTP/1.1 400 Bad Request\r\n"
+      + "content-type: application/json\r\nconnection: close\r\n\r\n"
+      + JSON.stringify({ error: "URI mal formada" }));
+    socket.destroy();
+    return;
+  }
   // Sin Nagle: los botones del cooperativo son paquetes pequeños
   // 60 veces por segundo; con Nagle el sistema los retenía hasta
   // 40-200 ms esperando juntar más, y el cable se sentía inestable
@@ -98,12 +126,25 @@ server.on("upgrade", (req, socket, head) => {
   const connect = LOCAL_HTTP
     ? (onConnect) => net.connect(PRIMARY_PORT, PRIMARY.hostname, onConnect)
     : (onConnect) => tls.connect(PRIMARY_PORT, PRIMARY.hostname, { servername: PRIMARY.hostname }, onConnect);
+  let connected = false;
   const upstream = connect(() => {
+    connected = true;
     upstream.setNoDelay(true);
     upstream.setKeepAlive(true, 15000);
     const lines = [`${req.method} ${req.url} HTTP/1.1`];
-    for (const [k, v] of Object.entries(req.headers)) {
-      lines.push(`${k}: ${k === "host" ? PRIMARY.host : v}`);
+    // Cabeceras repetidas tal cual (sello 1321): req.headers las
+    // junta con comas y eso rompe p. ej. sec-websocket-protocol;
+    // rawHeaders conserva cada una, solo se sustituye host.
+    const raw = req.rawHeaders || [];
+    for (let i = 0; i + 1 < raw.length; i += 2) {
+      const name = raw[i];
+      const value = name.toLowerCase() === "host" ? PRIMARY.host : raw[i + 1];
+      lines.push(`${name}: ${value}`);
+    }
+    if (!raw.length) {
+      for (const [k, v] of Object.entries(req.headers)) {
+        lines.push(`${k}: ${k === "host" ? PRIMARY.host : v}`);
+      }
     }
     upstream.write(lines.join("\r\n") + "\r\n\r\n");
     if (head?.length) upstream.write(head);
@@ -113,6 +154,9 @@ server.on("upgrade", (req, socket, head) => {
   // cierra al instante y la app reconecta, en vez de quedarse con un
   // socket medio abierto perdiendo botones en silencio.
   const kill = () => { socket.destroy(); upstream.destroy(); };
+  // Timeout de conexión al principal (sello 1321): si TCP/TLS no
+  // conecta, el socket del cliente no queda colgado para siempre.
+  setTimeout(() => { if (!connected) kill(); }, 15000).unref?.();
   upstream.on("error", kill); socket.on("error", kill);
   upstream.on("close", kill); socket.on("close", kill);
   // Sin timeout de inactividad corto: en segundo plano el ping se
