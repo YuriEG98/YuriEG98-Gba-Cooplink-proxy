@@ -1,0 +1,64 @@
+diff --git a/public/open-join.mjs b/public/open-join.mjs
+--- a/public/open-join.mjs
++++ b/public/open-join.mjs
+@@
+   const snap = session?.snapshotForOpenJoin
+     ? session.snapshotForOpenJoin() : null;
+   const undo = () => {
+-    if (snap) session.restoreForOpenJoin(snap);
+-    barrier.rollback();
++    let restoreError = null;
++    let rollbackError = null;
++
++    // La topología SIO debe volver atrás incluso si la restauración
++    // de Lockstep falla. Reintentar una vez cubre fallos transitorios;
++    // si persiste, conservar ambos errores para diagnóstico.
++    try {
++      if (snap) {
++        try {
++          session.restoreForOpenJoin(snap);
++        } catch (firstError) {
++          try {
++            session.restoreForOpenJoin(snap);
++          } catch (retryError) {
++            restoreError = new AggregateError(
++              [firstError, retryError],
++              'No se pudo restaurar LockstepSession tras reintentar',
++            );
++          }
++        }
++      }
++    } finally {
++      try {
++        barrier.rollback();
++      } catch (error) {
++        rollbackError = error;
++      }
++    }
++
++    if (restoreError && rollbackError) {
++      throw new AggregateError([restoreError, rollbackError],
++        'Fallaron la restauración de sesión y el rollback SIO');
++    }
++    if (restoreError) throw restoreError;
++    if (rollbackError) throw rollbackError;
+   };
++
+diff --git a/test/coop-entrada-orquestacion.test.mjs b/test/coop-entrada-orquestacion.test.mjs
+--- a/test/coop-entrada-orquestacion.test.mjs
++++ b/test/coop-entrada-orquestacion.test.mjs
+@@
++// Añadir junto a las pruebas existentes de finishOpenJoinCommit:
++// 1. Crear una LockstepSession real y tomar snapshotForOpenJoin().
++// 2. En expand(), llamar a expandForOpenJoin() para mutar playerCount,
++//    frame/inputs y pendingCommands.
++// 3. Hacer que gate.apply() devuelva 'aborted'.
++// 4. Inyectar un restoreForOpenJoin() que lance en la primera llamada
++//    y delegue al método original en la segunda.
++// 5. Afirmar dos llamadas a restoreForOpenJoin(), igualdad completa
++//    del snapshot, y rollback SIO (callbacks, playerCount, activeMask,
++//    linkUp y peerModes) a la topología previa.
++// 6. Añadir variante donde ambos restores lanzan: verificar que SIO
++//    igualmente revierte y que el AggregateError conserva las causas.
++//
++// Este bloque es una especificación de prueba, NO una prueba ejecutada.
