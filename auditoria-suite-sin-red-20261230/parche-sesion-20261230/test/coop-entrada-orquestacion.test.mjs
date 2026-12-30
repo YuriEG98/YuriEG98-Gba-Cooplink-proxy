@@ -814,3 +814,32 @@ test('commit: rollback con setter que lanza no queda marcado y se reintenta', ()
   assertRolledBack(ctx);
   assert.equal(ctx.barrier.rollback(), false, 'ya sí, idempotente');
 });
+
+test('commit: restore de sesión que lanza no impide rollback SIO', () => {
+  const ctx = readyBarrier();
+  const session = new LockstepSession({ playerCount: 2, localIndex: 0, delay: 4 });
+  session.frame = 200;
+  session.setInput(200, 0, 0x10);
+  const originalRestore = session.restoreForOpenJoin.bind(session);
+  let restoreFailed = false;
+  session.restoreForOpenJoin = (snapshot) => {
+    if (!restoreFailed) {
+      restoreFailed = true;
+      throw new Error('session restore boom');
+    }
+    return originalRestore(snapshot);
+  };
+  const gate = new OpenJoinCommitGate();
+  const commit = { attempt: 6, epoch: 1, commitId: 'c6' };
+  gate.abort(commit);
+  assert.throws(() => finishOpenJoinCommit({
+    barrier: ctx.barrier, gate, commit, session,
+    expand: () => session.expandForOpenJoin({
+      playerCount: 3, localIndex: 0, delay: 6, commitFrame: 200,
+      joinerIndex: 2, droppedAt: [null, null, null],
+    }),
+  }), /session restore boom/);
+  assertRolledBack(ctx);
+  assert.equal(restoreFailed, true, 'se inyectó el fallo de restore');
+  assert.equal(gate.state(commit), 'aborted', 'gate no se confirma');
+});
