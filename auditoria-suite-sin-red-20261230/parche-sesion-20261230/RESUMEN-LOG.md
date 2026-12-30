@@ -1,7 +1,9 @@
 # Resumen de log — parche sesión 2026-12-30
 
-Node v24.22.1, esta máquina sin JDK en PATH; aun así la suite
-completa dio skipped 0 (las 3 de Java no se omitieron aquí).
+Node v24.22.1. `javac` no está en PATH (`command -v javac` no devuelve ruta),
+pero las pruebas detectan el JDK local en `~/workspace/tools/jdk17/bin/javac`:
+Temurin javac 17.0.21.1. Por eso las 3 pruebas Java sí se ejecutaron y
+la suite completa dio skipped 0.
 Logs locales: logs/parche-sesion-20261230-focalizadas.log y
 logs/parche-sesion-20261230-completa.log (staging github-* apartado
 durante la corrida completa y restaurado después, como la vez
