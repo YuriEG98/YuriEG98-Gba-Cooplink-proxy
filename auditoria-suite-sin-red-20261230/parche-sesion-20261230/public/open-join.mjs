@@ -506,8 +506,28 @@ export function finishOpenJoinCommit({ barrier, expand, gate, commit, session } 
   const snap = session?.snapshotForOpenJoin
     ? session.snapshotForOpenJoin() : null;
   const undo = () => {
-    if (snap) session.restoreForOpenJoin(snap);
-    barrier.rollback();
+    let restoreError = null;
+    let barrierError = null;
+    // Ambas restauraciones se intentan siempre: una excepción al
+    // restaurar Lockstep no debe dejar la topología SIO en READY.
+    try {
+      if (snap) session.restoreForOpenJoin(snap);
+    } catch (error) {
+      restoreError = error;
+    } finally {
+      try {
+        barrier.rollback();
+      } catch (error) {
+        barrierError = error;
+      }
+    }
+    if (restoreError && barrierError) {
+      throw new AggregateError([restoreError, barrierError],
+        'Fallaron la restauración Lockstep y el rollback SIO',
+        { cause: restoreError });
+    }
+    if (restoreError) throw restoreError;
+    if (barrierError) throw barrierError;
   };
   let expanded;
   try {
