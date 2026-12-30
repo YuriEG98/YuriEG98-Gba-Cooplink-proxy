@@ -1,0 +1,85 @@
+--- a/public/open-join.mjs
++++ b/public/open-join.mjs
+@@
+   const snap = session?.snapshotForOpenJoin
+     ? session.snapshotForOpenJoin() : null;
+   const undo = () => {
+-    if (snap) session.restoreForOpenJoin(snap);
+-    barrier.rollback();
++    let restoreError = null;
++    let rollbackError = null;
++
++    // A transient restore failure must not prevent restoring the SIO
++    // topology. Retry once, then always attempt the barrier rollback.
++    if (snap) {
++      try {
++        session.restoreForOpenJoin(snap);
++      } catch (firstError) {
++        try {
++          session.restoreForOpenJoin(snap);
++        } catch (retryError) {
++          restoreError = new AggregateError(
++            [firstError, retryError],
++            'Unable to restore LockstepSession after retry',
++          );
++        }
++      }
++    }
++    try {
++      barrier.rollback();
++    } catch (error) {
++      rollbackError = error;
++    }
++
++    if (restoreError && rollbackError) {
++      throw new AggregateError([restoreError, rollbackError],
++        'Both LockstepSession restore and SIO rollback failed');
++    }
++    if (restoreError) throw restoreError;
++    if (rollbackError) throw rollbackError;
+   };
+--- a/test/coop-entrada-orquestacion.test.mjs
++++ b/test/coop-entrada-orquestacion.test.mjs
+@@
++test('commit: transient session restore failure does not prevent SIO rollback', () => {
++  const ctx = readyBarrier();
++  const session = new LockstepSession({ playerCount: 2, localIndex: 0, delay: 4 });
++  session.frame = 200;
++  session.setInput(200, 0, 0x10);
++  const before = session.snapshotForOpenJoin();
++  const restore = session.restoreForOpenJoin.bind(session);
++  let calls = 0;
++  session.restoreForOpenJoin = (snapshot) => {
++    calls += 1;
++    if (calls === 1) throw new Error('restore transient failure');
++    return restore(snapshot);
++  };
++
++  const gate = new OpenJoinCommitGate();
++  const commit = { attempt: 6, epoch: 1, commitId: 'c6' };
++  gate.abort(commit);
++  const finish = finishOpenJoinCommit({
++    barrier: ctx.barrier, gate, commit, session,
++    expand: () => session.expandForOpenJoin({
++      playerCount: 3, localIndex: 0, delay: 6, commitFrame: 200,
++      joinerIndex: 2, droppedAt: [null, null, null],
++    }),
++  });
++
++  assert.equal(finish.ok, false);
++  assert.equal(finish.stage, 'gate');
++  assert.equal(calls, 2);
++  assert.equal(session.playerCount, before.playerCount);
++  assert.equal(session.frame, before.frame);
++  assert.equal(session.delay, before.delay);
++  assert.deepEqual(session.inputs, before.inputs);
++  assertRolledBack(ctx);
++});
+--- a/RESUMEN-LOG.md
++++ b/RESUMEN-LOG.md
+@@
+-Node v24.22.1, esta máquina sin JDK en PATH; aun así la suite
+-completa dio skipped 0 (las 3 de Java no se omitieron aquí).
++Node v24.22.1. javac is not in PATH, but the test script found the local
++JDK at ~/workspace/tools/jdk17/bin/javac (Temurin/OpenJDK 17.0.21.1);
++therefore all three Java tests ran and skipped remained 0.
