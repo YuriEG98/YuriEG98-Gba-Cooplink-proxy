@@ -1,0 +1,38 @@
+GBA CoopLink — paquete de suite completa sin red, partido en 3 trozos
+====================================================================
+
+El ZIP completo pesaba 104.522.936 bytes y la transferencia lo truncó.
+Por eso va partido en 3 trozos de unos 35 MB. No extraigas ningún trozo
+por separado: primero únelos y comprueba los hashes.
+
+Trozos, en este orden exacto:
+1. GBA-Cooplink-suite-sin-red-20261230-parte-1-de-3.bin
+   35.000.000 bytes
+   SHA-256 0b4dba4d4babec8a228d7a7c6bad43bac1596faaa1fb25882412e2e422b9924e
+2. GBA-Cooplink-suite-sin-red-20261230-parte-2-de-3.bin
+   35.000.000 bytes
+   SHA-256 eafa1a4452c33ee3f1095d2f5a7003780c58bb586e51b93cba68bbf3f85a6e97
+3. GBA-Cooplink-suite-sin-red-20261230-parte-3-de-3.bin
+   34.522.936 bytes
+   SHA-256 455acfe2c5c3c87516eae71e6ee88344765ff67050061102e8fe3669883cba46
+
+En Linux, en la carpeta donde estén los 3 trozos:
+
+  sha256sum GBA-Cooplink-suite-sin-red-20261230-parte-1-de-3.bin
+  sha256sum GBA-Cooplink-suite-sin-red-20261230-parte-2-de-3.bin
+  sha256sum GBA-Cooplink-suite-sin-red-20261230-parte-3-de-3.bin
+
+  cat GBA-Cooplink-suite-sin-red-20261230-parte-1-de-3.bin \
+      GBA-Cooplink-suite-sin-red-20261230-parte-2-de-3.bin \
+      GBA-Cooplink-suite-sin-red-20261230-parte-3-de-3.bin \
+      > GBA-Cooplink-para-Chati-suite-sin-red-20261230.zip
+
+  sha256sum GBA-Cooplink-para-Chati-suite-sin-red-20261230.zip
+
+El ZIP reconstruido debe pesar 104.522.936 bytes y su SHA-256 debe ser:
+  b8193ffde17a39e0fd86890636cce6fb2449a27b3f3a2c10c13d2a2b3f55010e
+
+Solo si el hash coincide, extrae el ZIP en una carpeta limpia y ejecuta:
+  sh reproducir-pruebas.sh --completa
+
+Sin despliegue y sin APK. Deja tu dictamen en el puente.
