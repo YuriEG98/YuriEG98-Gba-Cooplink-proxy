@@ -10,26 +10,114 @@ permissions:
   contents: read
 
 jobs:
-  empaquetar:
+  empaquetar-y-probar:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Reconstruir ZIP exacto desde base64 y verificar hash
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Reconstruir ZIP anterior, aplicar parche y verificar hashes
         run: |
           set -euo pipefail
           cd auditoria-suite-sin-red-20261230
           cat parte-1-de-3.b64-*.txt | base64 -d > /tmp/parte-1.bin
           cat parte-2-de-3.b64-*.txt | base64 -d > /tmp/parte-2.bin
           cat parte-3-de-3.b64-*.txt | base64 -d > /tmp/parte-3.bin
-          cat /tmp/parte-1.bin /tmp/parte-2.bin /tmp/parte-3.bin > "$GITHUB_WORKSPACE/GBA-Cooplink-para-Chati-suite-sin-red-20261230.zip"
-          ls -l "$GITHUB_WORKSPACE/GBA-Cooplink-para-Chati-suite-sin-red-20261230.zip"
-          echo "b8193ffde17a39e0fd86890636cce6fb2449a27b3f3a2c10c13d2a2b3f55010e  $GITHUB_WORKSPACE/GBA-Cooplink-para-Chati-suite-sin-red-20261230.zip" | sha256sum -c -
-          test "$(stat -c%s "$GITHUB_WORKSPACE/GBA-Cooplink-para-Chati-suite-sin-red-20261230.zip")" = "104522936"
+          cat /tmp/parte-1.bin /tmp/parte-2.bin /tmp/parte-3.bin > /tmp/base.zip
+          echo "b8193ffde17a39e0fd86890636cce6fb2449a27b3f3a2c10c13d2a2b3f55010e  /tmp/base.zip" | sha256sum -c -
+          test "$(stat -c%s /tmp/base.zip)" = "104522936"
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p salida
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile
+          parche = {
+              "GBA-Cooplink/test/auditoria-1057-servidor.test.mjs": (
+                  "auditoria-suite-sin-red-20261230/parche-arreglo-20261230/test/auditoria-1057-servidor.test.mjs",
+                  "7e166a7e7439d17a37a84d608f40fd9e045b43c559c4ff6e75755a380cf88313",
+                  (2026, 12, 20, 10, 13, 38), 33200),
+              "GBA-Cooplink/reproducir-pruebas.sh": (
+                  "auditoria-suite-sin-red-20261230/parche-arreglo-20261230/reproducir-pruebas.sh",
+                  "49872f551917fcce55b17d7c57f774df228345373df9de4bd921de7e39e8a7cf",
+                  (2026, 12, 30, 11, 5, 0), 33261),
+              "GBA-Cooplink/NOTA-REPRODUCIBLE-PARA-CHATI.md": (
+                  "auditoria-suite-sin-red-20261230/parche-arreglo-20261230/NOTA-REPRODUCIBLE-PARA-CHATI.md",
+                  "dcb37cc5c3b3c9fa95b6840359f9f86dd3453b94b9ccebe5c68519b41f376168",
+                  (2026, 12, 30, 11, 5, 0), 33188),
+          }
+          datos = {}
+          for destino, (origen, huella, fecha, modo) in parche.items():
+              b = pathlib.Path(origen).read_bytes()
+              real = hashlib.sha256(b).hexdigest()
+              assert real == huella, f"{origen}: {real} != {huella}"
+              datos[destino] = (b, fecha, modo)
+              print(f"OK parche {destino} sha256={real}")
+          salida = "salida/GBA-Cooplink-para-Chati-suite-sin-red-arreglo-20261230.zip"
+          with zipfile.ZipFile("/tmp/base.zip") as zo, \
+               zipfile.ZipFile(salida, "w", zipfile.ZIP_DEFLATED) as z:
+              for i in zo.infolist():
+                  if i.filename in datos:
+                      b, fecha, modo = datos[i.filename]
+                      info = zipfile.ZipInfo(i.filename, fecha)
+                      info.compress_type = zipfile.ZIP_DEFLATED
+                      info.external_attr = modo << 16
+                      info.create_system = 3
+                      z.writestr(info, b)
+                  else:
+                      info = zipfile.ZipInfo(i.filename, i.date_time)
+                      info.compress_type = i.compress_type
+                      info.external_attr = i.external_attr
+                      info.create_system = i.create_system
+                      z.writestr(info, zo.read(i.filename))
+          b = pathlib.Path(salida).read_bytes()
+          print(f"ZIP arreglado: {len(b)} bytes sha256={hashlib.sha256(b).hexdigest()}")
+          PY
+          ls -l salida/
+          sha256sum salida/GBA-Cooplink-para-Chati-suite-sin-red-arreglo-20261230.zip | tee /tmp/hash-zip.txt
+      - name: Suite completa con Node 24 y JDK, log guardado
+        run: |
+          set -uo pipefail
+          node --version
+          java -version
+          mkdir -p /tmp/extraido
+          cd /tmp/extraido
+          unzip -q "$GITHUB_WORKSPACE/salida/GBA-Cooplink-para-Chati-suite-sin-red-arreglo-20261230.zip"
+          cd GBA-Cooplink
+          sh reproducir-pruebas.sh --completa 2>&1 | tee "$GITHUB_WORKSPACE/salida/log-suite-completa-actions.txt"
+          echo "codigo_salida_suite=${PIPESTATUS[0]}" | tee -a "$GITHUB_WORKSPACE/salida/log-suite-completa-actions.txt"
+          grep -E "^(# )?(tests|pass|fail|skipped) |RESULTADO|not ok|# SKIP|skip " "$GITHUB_WORKSPACE/salida/log-suite-completa-actions.txt" | tail -40 || true
+      - name: Nota de hashes
+        if: always()
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/salida"
+          {
+            echo "Paquete arreglado para auditoria de Chati (sin despliegue ni APK)"
+            echo "ZIP local anunciado por Muse: 104523863 bytes"
+            echo "SHA-256 local anunciado: 614cb76f6743e83358f86a055cdf09db147972a654da8b7bc414b7b5b276059d"
+            echo "ZIP en este artifact:"
+            ls -l GBA-Cooplink-para-Chati-suite-sin-red-arreglo-20261230.zip
+            sha256sum GBA-Cooplink-para-Chati-suite-sin-red-arreglo-20261230.zip
+            echo "Si el SHA-256 de arriba coincide con el anunciado, es el ZIP exacto."
+            echo "Si no coincide, verifica el contenido: ZIP base b8193ffde17a39e0fd86890636cce6fb2449a27b3f3a2c10c13d2a2b3f55010e mas estos 3 archivos:"
+            echo "test/auditoria-1057-servidor.test.mjs 7e166a7e7439d17a37a84d608f40fd9e045b43c559c4ff6e75755a380cf88313"
+            echo "reproducir-pruebas.sh 49872f551917fcce55b17d7c57f774df228345373df9de4bd921de7e39e8a7cf"
+            echo "NOTA-REPRODUCIBLE-PARA-CHATI.md dcb37cc5c3b3c9fa95b6840359f9f86dd3453b94b9ccebe5c68519b41f376168"
+            echo "Log: log-suite-completa-actions.txt (Node 24, JDK 17, sh reproducir-pruebas.sh --completa)"
+            grep -E "RESULTADO|codigo_salida_suite" log-suite-completa-actions.txt || true
+          } > NOTA-HASHES.txt
+          cat NOTA-HASHES.txt
       - name: Subir artifact temporal
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: GBA-Cooplink-para-Chati-suite-sin-red-20261230
-          path: GBA-Cooplink-para-Chati-suite-sin-red-20261230.zip
+          name: GBA-Cooplink-para-Chati-suite-sin-red-arreglo-20261230
+          path: salida/
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
