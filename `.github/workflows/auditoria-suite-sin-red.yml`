@@ -1,0 +1,35 @@
+name: auditoria-suite-sin-red-temporal
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/auditoria-suite-sin-red.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  empaquetar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruir ZIP exacto desde base64 y verificar hash
+        run: |
+          set -euo pipefail
+          cd auditoria-suite-sin-red-20261230
+          cat parte-1-de-3.b64-*.txt | base64 -d > /tmp/parte-1.bin
+          cat parte-2-de-3.b64-*.txt | base64 -d > /tmp/parte-2.bin
+          cat parte-3-de-3.b64-*.txt | base64 -d > /tmp/parte-3.bin
+          cat /tmp/parte-1.bin /tmp/parte-2.bin /tmp/parte-3.bin > "$GITHUB_WORKSPACE/GBA-Cooplink-para-Chati-suite-sin-red-20261230.zip"
+          ls -l "$GITHUB_WORKSPACE/GBA-Cooplink-para-Chati-suite-sin-red-20261230.zip"
+          echo "b8193ffde17a39e0fd86890636cce6fb2449a27b3f3a2c10c13d2a2b3f55010e  $GITHUB_WORKSPACE/GBA-Cooplink-para-Chati-suite-sin-red-20261230.zip" | sha256sum -c -
+          test "$(stat -c%s "$GITHUB_WORKSPACE/GBA-Cooplink-para-Chati-suite-sin-red-20261230.zip")" = "104522936"
+      - name: Subir artifact temporal
+        uses: actions/upload-artifact@v4
+        with:
+          name: GBA-Cooplink-para-Chati-suite-sin-red-20261230
+          path: GBA-Cooplink-para-Chati-suite-sin-red-20261230.zip
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
