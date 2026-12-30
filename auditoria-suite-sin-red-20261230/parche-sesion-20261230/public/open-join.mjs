@@ -533,7 +533,12 @@ export function finishOpenJoinCommit({ barrier, expand, gate, commit, session } 
   try {
     expanded = expand();
   } catch (error) {
-    undo();
+    try {
+      undo();
+    } catch (undoError) {
+      throw new AggregateError([error, undoError],
+        'Falló expand y también su rollback', { cause: error });
+    }
     throw error;
   }
   if (!expanded) {
@@ -544,7 +549,12 @@ export function finishOpenJoinCommit({ barrier, expand, gate, commit, session } 
   try {
     gateResult = gate.apply(commit);
   } catch (error) {
-    undo();
+    try {
+      undo();
+    } catch (undoError) {
+      throw new AggregateError([error, undoError],
+        'Falló gate.apply y también su rollback', { cause: error });
+    }
     throw error;
   }
   if (gateResult === 'applied' || gateResult === 'duplicate') {
