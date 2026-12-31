@@ -1,0 +1,160 @@
+/* Beta clásica (estilo emulador antiguo simple, foto aprobada por Yuri):
+   fondo oscuro plano, texto blanco, acentos rojo vino, listas con
+   separadores finos, casillas cuadradas, sin barra inferior ni emojis.
+   Solo se carga en la beta (build.sh GBA_BETA=1); la estable no la usa. */
+body.classic { background: #101012; color: #f2f0ee; }
+body.classic .shell { width: 100%; padding: 0 0 32px; }
+body.classic .hero, body.classic #bottomNav { display: none !important; }
+body.classic .card {
+  background: #131316; border: 0; border-bottom: 1px solid #2a2a2e;
+  border-radius: 0; padding: 16px; margin-bottom: 0; box-shadow: none;
+}
+body.classic .card h2 { font-size: 1.15rem; font-weight: 600; }
+body.classic .card h3, body.classic #settingsView h3 {
+  color: #c13b52; font-size: .78rem; text-transform: uppercase;
+  letter-spacing: .12em; border-bottom: 1px solid #2a2a2e; padding-bottom: 6px;
+}
+body.classic .topbar {
+  background: #17171b; border-bottom: 1px solid #2a2a2e;
+  padding: 12px 16px; margin-bottom: 0;
+}
+body.classic .tab, body.classic .ghost, body.classic .danger,
+body.classic .file-picker, body.classic .primary {
+  border-radius: 2px; box-shadow: none; font-weight: 550;
+}
+body.classic .primary { background: #7d1a2c; }
+body.classic input:not([type="checkbox"]):not([type="file"]),
+body.classic textarea, body.classic #settingsView select {
+  border-radius: 2px; background: #0e0e10;
+}
+body.classic .check input { border-radius: 0; accent-color: #a62639; }
+body.classic .room-item, body.classic .player, body.classic .state-slot,
+body.classic .library-item, body.classic .cheat-item {
+  border: 0; border-bottom: 1px solid #2a2a2e; border-radius: 0;
+  background: transparent; padding: 13px 4px;
+}
+body.classic .library-list, body.classic .room-list { gap: 0; }
+body.classic .notice, body.classic .status, body.classic .game-info,
+body.classic .banner, body.classic .conflict { border-radius: 2px; }
+body.classic .console-shell {
+  background: #101012; border: 0; border-radius: 0; padding: 8px 4px;
+  box-shadow: none;
+}
+body.classic .stage { border: 2px solid #26262b; border-radius: 0; }
+body.classic .touch-controls button { border-radius: 4px; }
+body.classic .face-buttons button { border-radius: 50%; }
+body.classic .meta-buttons button { border-radius: 4px; }
+body.classic .quick-grid button { border-radius: 2px; }
+body.classic .shell-colors button, body.classic .app-icons button { border-radius: 2px; }
+body.classic footer { padding: 16px; text-align: left; }
+
+/* Barra clásica superior con menú en lista (sustituye a la inferior) */
+.classic-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  background: #17171b; border-bottom: 1px solid #2a2a2e;
+  padding: 10px 16px; position: sticky; top: 0; z-index: 46;
+}
+.classic-bar strong { font-weight: 650; }
+.classic-bar small { color: #a8a29e; display: block; font-size: .72rem; }
+.classic-menu-button {
+  background: transparent; border: 1px solid #3d3d42; color: #f2f0ee;
+  border-radius: 2px; padding: 8px 14px; font-weight: 600;
+}
+.classic-menu, .classic-game-menu {
+  background: #1a1a1e; border: 1px solid #3d3d42; border-radius: 2px;
+  box-shadow: 0 14px 34px #000c; padding: 4px 0; min-width: 230px;
+}
+.classic-menu { position: absolute; top: 52px; right: 12px; z-index: 47; }
+.classic-menu button, .classic-game-menu button {
+  display: block; width: 100%; text-align: left; background: transparent;
+  border: 0; border-bottom: 1px solid #2a2a2e; color: #f2f0ee;
+  padding: 13px 16px; font-weight: 500;
+}
+.classic-menu button:last-child, .classic-game-menu button:last-child { border-bottom: 0; }
+.classic-menu button:active, .classic-game-menu button:active { background: #7d1a2c; }
+.classic-game-menu-wrap {
+  position: fixed; inset: 0; z-index: 70; display: grid; place-items: center;
+  background: #000a;
+}
+.classic-game-menu-wrap[hidden] { display: none; }
+.classic-path {
+  font-family: ui-monospace, monospace; font-size: .85rem; color: #d6d3d1;
+  background: #0e0e10; border: 1px solid #2a2a2e; padding: 11px 12px;
+  margin: 12px 0; overflow-wrap: anywhere;
+}
+body.classic.immersive .classic-bar { display: none; }
+
+body.classic.immersive .stage { border: 0; border-radius: 0; }
+body.classic.immersive .console-shell { padding: 0; }
+
+/* --- Clásica bien visible: lista antigua plana, nada de tarjetas --- */
+body.classic { background: #0d0d0f !important; background-image: none !important; }
+body.classic .shell { max-width: none; }
+body.classic .card, body.classic #settingsView, body.classic #authView {
+  background: #101012; border-radius: 0; box-shadow: none;
+}
+body.classic .card h2 { font-size: 1.45rem; font-weight: 500; letter-spacing: 0; }
+body.classic .primary { background: #7d1a2c !important; background-image: none !important; }
+body.classic .tab.active { background: #7d1a2c; border-radius: 0; }
+body.classic .tab, body.classic .ghost, body.classic .danger,
+body.classic .file-picker, body.classic .primary, body.classic input,
+body.classic select, body.classic textarea, body.classic .pill {
+  border-radius: 0 !important; box-shadow: none !important;
+}
+body.classic .check {
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 1px solid #26262b; padding: 13px 2px;
+}
+body.classic .check input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; width: 24px; height: 24px;
+  border: 2px solid #57534e; background: transparent; flex: 0 0 auto;
+  order: 2; margin-left: 14px; position: relative;
+}
+body.classic .check input[type="checkbox"]:checked {
+  background: #7d1a2c; border-color: #a62639;
+}
+body.classic .check input[type="checkbox"]:checked::after {
+  content: "✓"; color: #fff; position: absolute; inset: 0;
+  display: grid; place-items: center; font-size: 16px; font-weight: 700;
+}
+body.classic .library-item, body.classic .room-item {
+  font-size: 1.02rem; padding: 15px 4px;
+}
+body.classic .library-item::before, body.classic .room-item::before {
+  content: ""; display: inline-block; width: 20px; height: 24px;
+  border: 1.5px solid #78716c; margin-right: 14px; vertical-align: -5px;
+}
+.classic-bar {
+  border-top: 3px solid #7d1a2c; background: #141416;
+  padding: 14px 16px;
+}
+.classic-bar strong { font-size: 1.25rem; font-weight: 600; }
+.classic-main-menu { background: #101012; border-bottom: 1px solid #2a2a2e; }
+.classic-main-menu[hidden] { display: none; }
+.classic-main-item {
+  display: flex; justify-content: space-between; align-items: center;
+  width: 100%; text-align: left; background: transparent; color: #f5f5f4;
+  border: 0; border-bottom: 1px solid #26262b; border-left: 3px solid transparent;
+  padding: 17px 16px; font-size: 1.12rem; font-weight: 500;
+}
+.classic-main-item.active { border-left-color: #a62639; background: #1c0d11; }
+.classic-main-item:active { background: #7d1a2c; }
+.classic-chevron { color: #a8a29e; font-size: 1.3rem; }
+.classic-path { font-size: .95rem; padding: 14px 12px; border-radius: 0; }
+.classic-back { color: #c13b52; margin-right: 8px; }
+.classic-folder-row {
+  display: flex; align-items: center; gap: 14px;
+  border-bottom: 1px solid #26262b; padding: 14px 4px; color: #f5f5f4;
+}
+.classic-folder-row small { display: block; color: #a8a29e; margin-top: 2px; }
+.classic-folder-icon {
+  width: 26px; height: 20px; border: 1.5px solid #78716c; flex: 0 0 auto;
+  position: relative;
+}
+.classic-folder-icon::before {
+  content: ""; position: absolute; top: -6px; left: -1.5px;
+  width: 11px; height: 5px; border: 1.5px solid #78716c; border-bottom: 0;
+}
+.classic-game-menu { min-width: 270px; border-radius: 0; }
+.classic-game-menu button { padding: 16px 18px; font-size: 1.05rem; }
+body.classic.immersive .classic-main-menu { display: none; }

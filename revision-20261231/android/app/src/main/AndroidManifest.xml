@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.yuri.gbacooplink">
+
+    <!-- Permisos mínimos: red (servidor de cuentas/salas), notificaciones
+         (avisar cuando el compañero entra; se pide al pulsar «Activar
+         notificaciones», Android 13+) y servicio en primer plano solo si
+         el usuario activa los avisos en segundo plano en Configuración.
+         Nada de contactos, ubicación, micrófono, etc. El selector de
+         archivos usa el picker del sistema (sin permiso de almacenamiento)
+         y la pantalla encendida se logra con un flag de ventana. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Chat de voz 1.1.5: solo si el jugador pulsa Activar voz; no se graba nada. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+    <!-- El mando es opcional: la app funciona con controles táctiles. -->
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@style/AppTheme"
+        android:allowBackup="false"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
+        android:resizeableActivity="true">
+        <!-- usesCleartextTraffic=true: solo para poder usar un servidor de
+             pruebas en red local por http:// (p. ej. http://192.168.1.50:4173).
+             Para un servidor público debe usarse https://. Ver README. -->
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="fullSensor"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|uiMode"
+            android:windowSoftInputMode="adjustResize">
+            <!-- configChanges amplio: girar el móvil o conectar un mando
+                 USB/Bluetooth no recrea la actividad ni recarga el WebView,
+                 así no se pierde la partida ni el foco. -->
+        </activity>
+        <!-- Variantes de icono (Aspecto): un alias activo cada vez, el
+             puente nativo los conmuta sin matar la app. -->
+        <activity-alias
+            android:name=".IconVino"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconRojo"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_rojo"
+            android:roundIcon="@mipmap/ic_launcher_rojo_round"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconGrafito"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_grafito"
+            android:roundIcon="@mipmap/ic_launcher_grafito_round"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- Avisos en segundo plano (opcional, desactivado por defecto). -->
+        <service
+            android:name=".KeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+    </application>
+</manifest>

@@ -1,0 +1,1 @@
+{"description":"Prototipo PWA de salas privadas para GBA cooperativo online.","engines":{"node":">=20"},"name":"gba-cooplink","private":true,"scripts":{"start":"node server.mjs","test":"node --test"},"type":"module","version":"0.1.0"}

@@ -1,0 +1,27 @@
+# GBA CoopLink en Cloudflare Workers (subdominio gratuito *.workers.dev).
+# Despliegue:  npx wrangler deploy   (tras `npx wrangler login` con la
+# cuenta gratuita de Yuri; ver README.md de esta carpeta).
+name = "gba-cooplink"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+# PWA estática (la misma de ../public) en el mismo origen que la API.
+# /api/* siempre lo atiende el Worker/Durable Object, nunca un asset.
+[assets]
+directory = "../public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[durable_objects.bindings]]
+name = "COOPLINK"
+class_name = "CoopLinkServer"
+
+# Almacenamiento SQLite del Durable Object (plan gratuito incluido).
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CoopLinkServer"]
+
+# Ping anti-sueño a la ruta Render cada 10 minutos.
+[triggers]
+crons = ["*/10 * * * *"]
