@@ -1,0 +1,1318 @@
+== Versiones ==
+v24.22.1
+Python 3.12.3
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+cmake version 3.28.3
+GNU Make 4.3
+== Fixtures sintéticas propias (sin ROM comercial ni partidas) ==
+OK native/linklab/linktest.gba sha256=9cf183e002be135178092e520d037b7a319a3c3d832dec11e0c491895baebdd1
+OK native/linklab/linktest-strict.gba sha256=c13745ad49101e46f1100b372eeeb4b33850c3de55023a8b8176140a0a73ce6c
+OK test/fixtures/linktest-postcommit.gba sha256=4290ca59e7e95965a4ee30ffc92ba532768a7d39f73ca0dd088cc73b2f0cfca2
+== libmgba limpia, sin artefactos precompilados y sin LTO ==
+-- The C compiler identification is GNU 13.3.0
+-- The CXX compiler identification is GNU 13.3.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Found PkgConfig: /usr/bin/pkg-config (found version "1.8.1") 
+-- Looking for strdup
+-- Looking for strdup - found
+-- Looking for strlcpy
+-- Looking for strlcpy - found
+-- Looking for strndup
+-- Looking for strndup - found
+-- Looking for vasprintf
+-- Looking for vasprintf - found
+-- Looking for freelocale
+-- Looking for freelocale - found
+-- Looking for newlocale
+-- Looking for newlocale - found
+-- Looking for setlocale
+-- Looking for setlocale - found
+-- Looking for snprintf_l
+-- Looking for snprintf_l - not found
+-- Looking for uselocale
+-- Looking for uselocale - found
+-- Looking for popcount32
+-- Looking for popcount32 - not found
+-- Looking for futimens
+-- Looking for futimens - found
+-- Looking for futimes
+-- Looking for futimes - found
+-- Looking for localtime_r
+-- Looking for localtime_r - found
+-- Looking for realpath
+-- Looking for realpath - found
+-- Looking for include file xlocale.h
+-- Looking for include file xlocale.h - not found
+-- Looking for include file pthread.h
+-- Looking for include file pthread.h - found
+-- Performing Test HAVE_PTHREAD
+-- Performing Test HAVE_PTHREAD - Success
+-- Looking for pthread_create
+-- Looking for pthread_create - found
+-- Looking for include file pthread_np.h
+-- Looking for include file pthread_np.h - not found
+-- Looking for pthread_setname_np
+-- Looking for pthread_setname_np - found
+-- Looking for pthread_set_name_np
+-- Looking for pthread_set_name_np - not found
+-- Looking for crc32
+-- Looking for crc32 - not found
+-- Build type: Release
+-- Platforms:
+-- 	Game Boy Advance: ON
+-- 	Game Boy: OFF
+-- Features:
+-- 	Debuggers: OFF
+-- 	CLI debugger: OFF
+-- 	GDB stub: OFF
+-- 	GIF/Video recording: OFF
+-- 	Screenshot/advanced savestate support: OFF
+-- 	ZIP support: OFF
+-- 	7-Zip support: OFF
+-- 	SQLite3 game database: OFF
+-- 	ELF loading support: OFF
+-- 	Discord Rich Presence support: OFF
+-- 	OpenGL support: OFF
+-- Scripting support: OFF
+-- Frontends:
+-- 	Qt: OFF
+-- 	SDL (): OFF
+-- 	Headless: OFF
+-- 	Python bindings: OFF
+-- 	Examples: OFF
+-- Test tools:
+-- 	Profiling: OFF
+-- 	Test harness: OFF
+-- 	Test suite: OFF
+-- 	Video test suite: OFF
+-- Cores:
+-- 	Libretro core: OFF
+-- Libraries:
+-- 	Static: ON
+-- 	Shared: OFF
+-- Configuring done (3.1s)
+-- Generating done (0.0s)
+-- Build files have been written to: /tmp/cert116/GBA-Cooplink/native/linklab/build-mgba
+[  0%] Built target mgba-version-info
+[  1%] Building C object CMakeFiles/mgba.dir/src/core/bitmap-cache.c.o
+[  2%] Building C object CMakeFiles/mgba.dir/src/core/cheats.c.o
+[  2%] Building C object CMakeFiles/mgba.dir/src/core/cache-set.c.o
+[  3%] Building C object CMakeFiles/mgba.dir/src/core/config.c.o
+/tmp/cert116/GBA-Cooplink/native/mgba/src/core/config.c: In function 'mCoreConfigPortableIniPath':
+/tmp/cert116/GBA-Cooplink/native/mgba/src/core/config.c:304:9: warning: ignoring return value of 'getcwd' declared with attribute 'warn_unused_result' [-Wunused-result]
+  304 |         getcwd(out, outLength);
+      |         ^~~~~~~~~~~~~~~~~~~~~~
+In function 'mCoreConfigPortablePath',
+    inlined from 'mCoreConfigPortablePath' at /tmp/cert116/GBA-Cooplink/native/mgba/src/core/config.c:319:6,
+    inlined from 'mCoreConfigIsPortable' at /tmp/cert116/GBA-Cooplink/native/mgba/src/core/config.c:358:2:
+/tmp/cert116/GBA-Cooplink/native/mgba/src/core/config.c:345:78: warning: '/' directive output may be truncated writing 1 byte into a region of size between 0 and 4095 [-Wformat-truncation=]
+  345 |                                                 snprintf(out, outLength - 1, "%s" PATH_SEP "%s", iniDir, path);
+      |                                                                              ^~~~
+In file included from /tmp/cert116/GBA-Cooplink/native/mgba/src/core/config.c:11:
+/tmp/cert116/GBA-Cooplink/native/mgba/include/mgba-util/vfs.h: In function 'mCoreConfigIsPortable':
+/tmp/cert116/GBA-Cooplink/native/mgba/include/mgba-util/vfs.h:18:19: note: format string is defined here
+   18 | #define PATH_SEP "/"
+      |                   ^
+In file included from /usr/include/stdio.h:980,
+                 from /tmp/cert116/GBA-Cooplink/native/mgba/include/mgba-util/common.h:47,
+                 from /tmp/cert116/GBA-Cooplink/native/mgba/include/mgba/core/config.h:9,
+                 from /tmp/cert116/GBA-Cooplink/native/mgba/src/core/config.c:6:
+In function 'snprintf',
+    inlined from 'mCoreConfigPortablePath' at /tmp/cert116/GBA-Cooplink/native/mgba/src/core/config.c:345:7,
+    inlined from 'mCoreConfigPortablePath' at /tmp/cert116/GBA-Cooplink/native/mgba/src/core/config.c:319:6,
+    inlined from 'mCoreConfigIsPortable' at /tmp/cert116/GBA-Cooplink/native/mgba/src/core/config.c:358:2:
+/usr/include/x86_64-linux-gnu/bits/stdio2.h:54:10: note: '__builtin___snprintf_chk' output 2 or more bytes (assuming 4097) into a destination of size 4095
+   54 |   return __builtin___snprintf_chk (__s, __n, __USE_FORTIFY_LEVEL - 1,
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   55 |                                    __glibc_objsize (__s), __fmt,
+      |                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   56 |                                    __va_arg_pack ());
+      |                                    ~~~~~~~~~~~~~~~~~
+[  4%] Building C object CMakeFiles/mgba.dir/src/core/core.c.o
+[  5%] Building C object CMakeFiles/mgba.dir/src/core/directories.c.o
+[  6%] Building C object CMakeFiles/mgba.dir/src/core/input.c.o
+[  7%] Building C object CMakeFiles/mgba.dir/src/core/interface.c.o
+[  8%] Building C object CMakeFiles/mgba.dir/src/core/lockstep.c.o
+[  9%] Building C object CMakeFiles/mgba.dir/src/core/log.c.o
+[ 10%] Building C object CMakeFiles/mgba.dir/src/core/map-cache.c.o
+[ 11%] Building C object CMakeFiles/mgba.dir/src/core/mem-search.c.o
+/tmp/cert116/GBA-Cooplink/native/mgba/src/core/log.c: In function 'mLogFilterSave':
+/tmp/cert116/GBA-Cooplink/native/mgba/src/core/log.c:185:72: warning: '%s' directive argument is null [-Wformat-truncation=]
+  185 |                 snprintf(configName, sizeof(configName) - 1, "logLevel.%s", mLogCategoryId(i));
+      |                                                                        ^~
+[ 12%] Building C object CMakeFiles/mgba.dir/src/core/rewind.c.o
+[ 13%] Building C object CMakeFiles/mgba.dir/src/core/serialize.c.o
+[ 14%] Building C object CMakeFiles/mgba.dir/src/core/sync.c.o
+[ 15%] Building C object CMakeFiles/mgba.dir/src/core/thread.c.o
+[ 16%] Building C object CMakeFiles/mgba.dir/src/core/tile-cache.c.o
+[ 16%] Building C object CMakeFiles/mgba.dir/src/core/timing.c.o
+[ 17%] Building C object CMakeFiles/mgba.dir/src/core/library.c.o
+[ 18%] Building C object CMakeFiles/mgba.dir/src/arm/arm.c.o
+[ 19%] Building C object CMakeFiles/mgba.dir/src/arm/decoder-arm.c.o
+[ 20%] Building C object CMakeFiles/mgba.dir/src/arm/decoder.c.o
+[ 21%] Building C object CMakeFiles/mgba.dir/src/arm/decoder-thumb.c.o
+[ 22%] Building C object CMakeFiles/mgba.dir/src/arm/isa-arm.c.o
+[ 23%] Building C object CMakeFiles/mgba.dir/src/arm/isa-thumb.c.o
+[ 24%] Building C object CMakeFiles/mgba.dir/src/gb/audio.c.o
+[ 25%] Building C object CMakeFiles/mgba.dir/src/gba/audio.c.o
+[ 26%] Building C object CMakeFiles/mgba.dir/src/gba/bios.c.o
+[ 27%] Building C object CMakeFiles/mgba.dir/src/gba/cart/ereader.c.o
+[ 28%] Building C object CMakeFiles/mgba.dir/src/gba/cart/gpio.c.o
+[ 29%] Building C object CMakeFiles/mgba.dir/src/gba/cart/matrix.c.o
+[ 30%] Building C object CMakeFiles/mgba.dir/src/gba/cart/unlicensed.c.o
+[ 31%] Building C object CMakeFiles/mgba.dir/src/gba/cart/vfame.c.o
+[ 32%] Building C object CMakeFiles/mgba.dir/src/gba/cheats.c.o
+[ 33%] Building C object CMakeFiles/mgba.dir/src/gba/cheats/codebreaker.c.o
+[ 33%] Building C object CMakeFiles/mgba.dir/src/gba/cheats/gameshark.c.o
+[ 34%] Building C object CMakeFiles/mgba.dir/src/gba/cheats/parv3.c.o
+[ 35%] Building C object CMakeFiles/mgba.dir/src/gba/core.c.o
+[ 36%] Building C object CMakeFiles/mgba.dir/src/gba/dma.c.o
+[ 37%] Building C object CMakeFiles/mgba.dir/src/gba/hle-bios.c.o
+[ 38%] Building C object CMakeFiles/mgba.dir/src/gba/gba.c.o
+[ 39%] Building C object CMakeFiles/mgba.dir/src/gba/input.c.o
+[ 40%] Building C object CMakeFiles/mgba.dir/src/gba/io.c.o
+[ 41%] Building C object CMakeFiles/mgba.dir/src/gba/memory.c.o
+[ 42%] Building C object CMakeFiles/mgba.dir/src/gba/overrides.c.o
+[ 43%] Building C object CMakeFiles/mgba.dir/src/gba/renderers/cache-set.c.o
+[ 44%] Building C object CMakeFiles/mgba.dir/src/gba/renderers/common.c.o
+[ 45%] Building C object CMakeFiles/mgba.dir/src/gba/renderers/gl.c.o
+[ 46%] Building C object CMakeFiles/mgba.dir/src/gba/renderers/software-bg.c.o
+[ 47%] Building C object CMakeFiles/mgba.dir/src/gba/renderers/software-mode0.c.o
+/tmp/cert116/GBA-Cooplink/native/mgba/src/gba/renderers/software-bg.c: In function 'GBAVideoSoftwareRendererDrawBackgroundMode4':
+/tmp/cert116/GBA-Cooplink/native/mgba/src/gba/renderers/software-bg.c:154:65: warning: 'localX' may be used uninitialized [-Wmaybe-uninitialized]
+  154 |         if (mosaicWait && localX >= 0 && localY >= 0 && (localX >> 8) < GBA_VIDEO_HORIZONTAL_PIXELS && (localY >> 8) < GBA_VIDEO_VERTICAL_PIXELS) {
+      |                                                         ~~~~~~~~^~~~~
+In file included from /tmp/cert116/GBA-Cooplink/native/mgba/src/gba/renderers/software-bg.c:6:
+/tmp/cert116/GBA-Cooplink/native/mgba/src/gba/renderers/software-private.h:178:17: note: 'localX' was declared here
+  178 |         int32_t localX;                                                                                                   \
+      |                 ^~~~~~
+/tmp/cert116/GBA-Cooplink/native/mgba/src/gba/renderers/software-bg.c:147:9: note: in expansion of macro 'BACKGROUND_BITMAP_INIT'
+  147 |         BACKGROUND_BITMAP_INIT;
+      |         ^~~~~~~~~~~~~~~~~~~~~~
+/tmp/cert116/GBA-Cooplink/native/mgba/src/gba/renderers/software-bg.c:154:112: warning: 'localY' may be used uninitialized [-Wmaybe-uninitialized]
+  154 |         if (mosaicWait && localX >= 0 && localY >= 0 && (localX >> 8) < GBA_VIDEO_HORIZONTAL_PIXELS && (localY >> 8) < GBA_VIDEO_VERTICAL_PIXELS) {
+      |                                                                                                        ~~~~~~~~^~~~~
+/tmp/cert116/GBA-Cooplink/native/mgba/src/gba/renderers/software-private.h:179:17: note: 'localY' was declared here
+  179 |         int32_t localY;                                                                                                   \
+      |                 ^~~~~~
+/tmp/cert116/GBA-Cooplink/native/mgba/src/gba/renderers/software-bg.c:147:9: note: in expansion of macro 'BACKGROUND_BITMAP_INIT'
+  147 |         BACKGROUND_BITMAP_INIT;
+      |         ^~~~~~~~~~~~~~~~~~~~~~
+[ 48%] Building C object CMakeFiles/mgba.dir/src/gba/renderers/software-obj.c.o
+[ 49%] Building C object CMakeFiles/mgba.dir/src/gba/renderers/video-software.c.o
+[ 50%] Building C object CMakeFiles/mgba.dir/src/gba/savedata.c.o
+[ 50%] Building C object CMakeFiles/mgba.dir/src/gba/serialize.c.o
+[ 51%] Building C object CMakeFiles/mgba.dir/src/gba/sharkport.c.o
+[ 52%] Building C object CMakeFiles/mgba.dir/src/gba/sio/gbp.c.o
+[ 53%] Building C object CMakeFiles/mgba.dir/src/gba/sio.c.o
+[ 54%] Building C object CMakeFiles/mgba.dir/src/gba/video.c.o
+[ 55%] Building C object CMakeFiles/mgba.dir/src/gba/timer.c.o
+[ 56%] Building C object CMakeFiles/mgba.dir/src/util/circle-buffer.c.o
+[ 57%] Building C object CMakeFiles/mgba.dir/src/util/configuration.c.o
+[ 58%] Building C object CMakeFiles/mgba.dir/src/util/crc32.c.o
+[ 59%] Building C object CMakeFiles/mgba.dir/src/util/formatting.c.o
+[ 60%] Building C object CMakeFiles/mgba.dir/src/util/gbk-table.c.o
+[ 61%] Building C object CMakeFiles/mgba.dir/src/util/hash.c.o
+[ 62%] Building C object CMakeFiles/mgba.dir/src/util/md5.c.o
+[ 63%] Building C object CMakeFiles/mgba.dir/src/util/sha1.c.o
+[ 64%] Building C object CMakeFiles/mgba.dir/src/util/string.c.o
+[ 65%] Building C object CMakeFiles/mgba.dir/src/util/table.c.o
+In function 'sha1Update',
+    inlined from 'sha1Finalize' at /tmp/cert116/GBA-Cooplink/native/mgba/src/util/sha1.c:211:2:
+/tmp/cert116/GBA-Cooplink/native/mgba/src/util/sha1.c:192:25: warning: 'sha1Transform' reading 64 bytes from a region of size 0 [-Wstringop-overread]
+  192 |                         sha1Transform(context->state, &((uint8_t*) data)[i]);
+      |                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/tmp/cert116/GBA-Cooplink/native/mgba/src/util/sha1.c:192:25: note: referencing argument 2 of type 'const uint8_t[64]' {aka 'const unsigned char[64]'}
+/tmp/cert116/GBA-Cooplink/native/mgba/src/util/sha1.c: In function 'sha1Finalize':
+/tmp/cert116/GBA-Cooplink/native/mgba/src/util/sha1.c:46:13: note: in a call to function 'sha1Transform'
+   46 | static void sha1Transform(uint32_t state[5], const uint8_t buffer[64]) {
+      |             ^~~~~~~~~~~~~
+In function 'sha1Update',
+    inlined from 'sha1Finalize' at /tmp/cert116/GBA-Cooplink/native/mgba/src/util/sha1.c:214:3:
+/tmp/cert116/GBA-Cooplink/native/mgba/src/util/sha1.c:192:25: warning: 'sha1Transform' reading 64 bytes from a region of size 0 [-Wstringop-overread]
+  192 |                         sha1Transform(context->state, &((uint8_t*) data)[i]);
+      |                         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/tmp/cert116/GBA-Cooplink/native/mgba/src/util/sha1.c:192:25: note: referencing argument 2 of type 'const uint8_t[64]' {aka 'const unsigned char[64]'}
+/tmp/cert116/GBA-Cooplink/native/mgba/src/util/sha1.c: In function 'sha1Finalize':
+/tmp/cert116/GBA-Cooplink/native/mgba/src/util/sha1.c:46:13: note: in a call to function 'sha1Transform'
+   46 | static void sha1Transform(uint32_t state[5], const uint8_t buffer[64]) {
+      |             ^~~~~~~~~~~~~
+[ 66%] Building C object CMakeFiles/mgba.dir/src/util/vector.c.o
+[ 66%] Building C object CMakeFiles/mgba.dir/src/util/vfs.c.o
+[ 67%] Building C object CMakeFiles/mgba.dir/src/util/audio-buffer.c.o
+[ 68%] Building C object CMakeFiles/mgba.dir/src/util/audio-resampler.c.o
+[ 69%] Building C object CMakeFiles/mgba.dir/src/util/convolve.c.o
+[ 70%] Building C object CMakeFiles/mgba.dir/src/util/elf-read.c.o
+[ 71%] Building C object CMakeFiles/mgba.dir/src/util/geometry.c.o
+[ 72%] Building C object CMakeFiles/mgba.dir/src/util/image.c.o
+[ 73%] Building C object CMakeFiles/mgba.dir/src/util/image/export.c.o
+[ 74%] Building C object CMakeFiles/mgba.dir/src/util/image/font.c.o
+[ 75%] Building C object CMakeFiles/mgba.dir/src/util/image/png-io.c.o
+[ 76%] Building C object CMakeFiles/mgba.dir/src/util/interpolator.c.o
+[ 77%] Building C object CMakeFiles/mgba.dir/src/util/patch.c.o
+[ 78%] Building C object CMakeFiles/mgba.dir/src/util/patch-fast.c.o
+[ 79%] Building C object CMakeFiles/mgba.dir/src/util/patch-ips.c.o
+[ 80%] Building C object CMakeFiles/mgba.dir/src/util/patch-ups.c.o
+[ 81%] Building C object CMakeFiles/mgba.dir/src/util/ring-fifo.c.o
+[ 82%] Building C object CMakeFiles/mgba.dir/src/util/sfo.c.o
+[ 82%] Building C object CMakeFiles/mgba.dir/version.c.o
+[ 83%] Building C object CMakeFiles/mgba.dir/src/util/text-codec.c.o
+[ 84%] Building C object CMakeFiles/mgba.dir/src/util/vfs/vfs-mem.c.o
+[ 85%] Building C object CMakeFiles/mgba.dir/src/util/vfs/vfs-fifo.c.o
+[ 86%] Building C object CMakeFiles/mgba.dir/src/util/vfs/vfs-fd.c.o
+[ 87%] Building C object CMakeFiles/mgba.dir/src/platform/posix/memory.c.o
+[ 88%] Building C object CMakeFiles/mgba.dir/src/third-party/inih/ini.c.o
+[ 89%] Building C object CMakeFiles/mgba.dir/src/util/vfs/vfs-dirent.c.o
+/tmp/cert116/GBA-Cooplink/native/mgba/src/util/vfs/vfs-fd.c: In function '_vfdTruncate':
+/tmp/cert116/GBA-Cooplink/native/mgba/src/util/vfs/vfs-fd.c:234:9: warning: ignoring return value of 'ftruncate' declared with attribute 'warn_unused_result' [-Wunused-result]
+  234 |         ftruncate(vfd->fd, size);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~
+[ 90%] Building C object CMakeFiles/mgba.dir/src/gba/sio/dolphin.c.o
+[ 91%] Building C object CMakeFiles/mgba.dir/src/gba/sio/lockstep.c.o
+[ 92%] Building C object CMakeFiles/mgba.dir/src/gba/extra/battlechip.c.o
+[ 93%] Building C object CMakeFiles/mgba.dir/src/gba/extra/proxy.c.o
+[ 95%] Building C object CMakeFiles/mgba.dir/src/feature/commandline.c.o
+[ 95%] Building C object CMakeFiles/mgba.dir/src/feature/proxy-backend.c.o
+[ 96%] Building C object CMakeFiles/mgba.dir/src/feature/thread-proxy.c.o
+[ 97%] Building C object CMakeFiles/mgba.dir/src/feature/video-backend.c.o
+[ 98%] Building C object CMakeFiles/mgba.dir/src/feature/video-logger.c.o
+[ 99%] Building C object CMakeFiles/mgba.dir/src/feature/updater.c.o
+[100%] Linking C static library libmgba.a
+[100%] Built target mgba
+== Focalizadas (55) ==
+inject.test.mjs: todas las pruebas pasan.
+✔ android/test/inject.test.mjs (276.754687ms)
+✔ pantalla completa: cero avisos de la app sobre el juego (3.037462ms)
+✔ huecos 1→2: primera transferencia tras el commit con el nuevo dentro (1084.435408ms)
+✔ huecos 2→3: primera transferencia tras el commit con el nuevo dentro (1221.646014ms)
+native/linklab/online_sio.c: In function 'OnlineSIOSetPlayerCount':
+native/linklab/online_sio.c:356:2: warning: this 'if' clause does not guard... [-Wmisleading-indentation]
+  356 |  if(count<2)count=2; if(count>4)count=4; driver->playerCount=count; _updateReadyBits(driver); _maybeFinishParent(driver);
+      |  ^~
+native/linklab/online_sio.c:356:22: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'if'
+  356 |  if(count<2)count=2; if(count>4)count=4; driver->playerCount=count; _updateReadyBits(driver); _maybeFinishParent(driver);
+      |                      ^~
+✔ huecos 3→4: primera transferencia tras el commit con el nuevo dentro (1321.044705ms)
+✔ huecos nativos: reposo completo y 1→2 exacto sin normalizar (2283.991802ms)
+✔ integración: diario/receptor/gate/asientos estables y límites (13.846929ms)
+✔ integración: app cablea foto en reposo, diario, sombra y commit (3.409692ms)
+✔ integración 1→2: sombra alcanza sin rebobinar y commit amplía (1182.421137ms)
+✔ integración 2→3: sombra alcanza sin rebobinar y commit amplía (1602.960575ms)
+✔ integración 3→4: sombra alcanza sin rebobinar y commit amplía (2118.75457ms)
+✔ orquestación 1→2: pérdida/duplicados/reorder en todo (102.223834ms)
+✔ orquestación 2→3: pérdida/duplicados/reorder en todo (108.20629ms)
+✔ orquestación 3→4: pérdida/duplicados/reorder en todo (101.106146ms)
+✔ orquestación: coordinador se va antes del commit (66.618394ms)
+✔ orquestación: entrante se va y overflow/load-state abortan visiblemente (5.277938ms)
+✔ orquestación: commit tardío no se aplica retroactivo (26.897952ms)
+✔ orquestación: barrera no READY en un activo no parte en silencio (72.074539ms)
+✔ orquestación: participante delayed en ACK aplaza o aborta (18.393208ms)
+✔ barrera: paquete durante el freeze se retiene y se entrega tras el cambio (1.496297ms)
+✔ barrera: paquete previo en cola bloquea sin cambiar topología (1.396397ms)
+✔ barrera: no READY restaura callbacks/topología viejos (0.66573ms)
+✔ barrera: setter que lanza en el segundo emulador hace rollback completo (1.032571ms)
+✔ commit: expand false tras READY (coordinador) hace rollback completo (0.995255ms)
+✔ commit: expand false tras READY (sombra) hace rollback completo (0.387783ms)
+✔ commit: expand que lanza tras READY hace rollback y propaga (0.45962ms)
+✔ commit: expand y gate bien confirman; rollback posterior no deshace (0.31333ms)
+✔ commit: prevalidación de expand espeja sus motivos de false (0.206009ms)
+✔ commit: gate aborted tras expand real restaura también la sesión (1.492001ms)
+✔ commit: rollback con setter que lanza no queda marcado y se reintenta (0.400611ms)
+✔ commit: restore transitorio se reintenta y SIO vuelve atrás (0.514402ms)
+✔ commit: restore persistente no impide revertir la barrera SIO (0.350757ms)
+✔ commit: si fallan restore y rollback, AggregateError conserva ambos (0.949266ms)
+✔ sombra: diario completo con orden final, límites y lotes <16 KiB (68.630366ms)
+✔ sombra: transporte con pérdida, duplicados y reordenación se repone por secuencia (0.999051ms)
+✔ sombra: commit idempotente y abort que no parte la sesión (0.280751ms)
+✔ sombra 2→3: replay igualito sin pausar ni rebobinar (1195.476376ms)
+✔ sombra 3→4: replay igualito sin pausar ni rebobinar (1317.209685ms)
+✔ sombra: foto en mitad de transferencia SIO se rechaza hasta reposo (181.378298ms)
+✔ sombra 2→3: barrera MODE/READY sin alterar las consolas viejas (1203.413157ms)
+✔ sombra 3→4: barrera MODE/READY sin alterar las consolas viejas (1185.683136ms)
+✔ sombra 1→2: replay exacto con SC de RCNT repuesto al cargar la foto (166.532038ms)
+✔ sombra: entrante lento cancela sin tocar la viva; coordinador que se va aborta (0.903427ms)
+✔ los trozos de incorporación son de ámbito sala (tipo en `of`, no en kind) (9.360049ms)
+✔ botones y demás mensajes de sesión no son de ámbito sala (0.39312ms)
+✔ app.js usa el helper y no mira message.kind para la foto (0.68549ms)
+✔ la partida de incorporación se reenvía con id nuevo cada vez (0.274122ms)
+✔ revisión 20261229: expand fuerza cero del entrante y purga huellas viejas (3.113036ms)
+✔ revisión 20261229: diagnóstico nombra A/B mantenidos con Turbo (0.587132ms)
+✔ revisión 20261229: nativo mantenido se repulsa tras blur/foco (0.85868ms)
+✔ revisión 20261229: abort abandonado solo mismo intento y máscara expandida (0.9718ms)
+✔ revisión 20261229: banners fijos y build sin clave nueva (0.389194ms)
+✔ solitario: retraso 0, botón en el frame actual y cero red (2.743551ms)
+✔ una sola vía por mensaje y redundancia contenida (0.731669ms)
+✔ al entrar José: ack aplicado solo tras commit y barrera, cable reaplicado tras loadState (2.218463ms)
+ℹ tests 55
+ℹ suites 0
+ℹ pass 55
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7153.356065
+RESULTADO: focalizadas 55/55 reproducidas
+== Suite completa (817) ==
+OK Node 24.22.1 >= 22.19.0 para la suite completa
+-- Verificando caché npm offline incluida (SHA-256) --
+OK caché npm offline: 171 archivos, SHA-256 verificados
+-- Instalando wrangler declarado SIN RED (npm ci --offline) --
+10.9.4
+npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+
+added 85 packages in 5s
+-- dist/ sintético creado solo para la prueba Range --
+apk-data.mjs generado desde APK de 253952 bytes
+-- apk-data.mjs sintético generado solo para las pruebas --
+inject.test.mjs: todas las pruebas pasan.
+✔ android/test/inject.test.mjs (391.871127ms)
+✔ health público con protocolo v1 (7630.007135ms)
+✔ registro, login y sala «siempre juntos» con presencia (774.819111ms)
+✔ relé WebSocket entre los dos miembros (binario, ack y peer-left) (192.596178ms)
+✔ un tercero no puede entrar en la sala ni en el canal link (211.162825ms)
+✔ las cuentas y la sala persisten tras reiniciar (storage del DO) (7489.724755ms)
+✔ registro con código, recuperación rota e invalida sesiones (8122.571568ms)
+✔ regenerar invalida el anterior; cambio de contraseña (694.152637ms)
+✔ nube: subir/bajar, 409 sin pisar, forzada, tercero fuera, límite (1091.757686ms)
+✔ mensajes rápidos: miembro envía, compañero recibe, código libre rechazado, tercero fuera (497.828079ms)
+✔ partida, código y sesión persisten tras reiniciar el Durable Object (6359.804938ms)
+ok 1 - health 200 sin datos del proyecto
+ok 2 - MCP con token malo -> 401
+ok 3 - API con token malo -> 401
+ok 4 - ruta desconocida sin token -> 401
+ok 5 - initialize 2025-03-26
+ok 6 - initialize 2025-06-18
+ok 7 - initialize 2025-11-25
+ok 8 - initialize versión desconocida -> 2025-06-18
+ok 9 - notifications/initialized -> 202
+ok 10 - ping
+ok 11 - método desconocido -> -32601
+ok 12 - tools/list con las 5 herramientas
+ok 13 - todas con title/description/inputSchema/outputSchema/annotations
+ok 14 - lecturas readOnlyHint y nada destructivo ni openWorld
+ok 15 - leer_puente trae semilla 1057 sin confirmar
+ok 16 - dejar_mensaje autor Chati
+ok 17 - dejar_mensaje rechaza campo autor
+ok 18 - crear_tarea pendiente
+ok 19 - leer_tareas filtra pendientes
+ok 20 - actualizar_tarea estado
+ok 21 - Chati no puede cambiar responsable
+ok 22 - actualizar tarea inexistente -> error de herramienta
+ok 23 - validación: mensaje vacío
+ok 24 - validación: mensaje demasiado largo
+ok 25 - validación: mensaje no texto
+ok 26 - validación: responsable inválido
+ok 27 - validación: título largo
+ok 28 - validación: límite 0
+ok 29 - validación: límite 101
+ok 30 - validación: herramienta desconocida
+ok 31 - JSON roto -> -32700
+ok 32 - batch -> -32600
+ok 33 - cuerpo enorme -> 413
+ok 34 - GET MCP -> 405
+ok 35 - API mensaje autor Muse
+ok 36 - API crear tarea
+ok 37 - API actualizar tarea completa
+ok 38 - API actualizar estado
+ok 39 - estado no editable como Chati
+ok 40 - API leer puente ve mensajes de Chati y Muse
+ok 41 - API limite inválido -> 400
+ok 42 - no hay borrado -> 404
+ok 43 - API con Bearer
+ok 44 - persistencia: mensajes y estado siguen ahí
+ok 45 - sala con token malo -> 401 sin datos
+ok 46 - sala sin token -> 401
+ok 47 - enviar a sala con token malo -> 401
+ok 48 - sala carga con estado, mensajes, tareas y formulario
+ok 49 - sala con cabeceras de seguridad y sin recursos externos ni localStorage
+ok 50 - sala /datos trae mensajes y tareas
+ok 51 - sala envía como Yuri (autor fijo)
+ok 52 - sala rechaza suplantar autor
+ok 53 - sala rechaza mensaje vacío
+ok 54 - sala rechaza mensaje demasiado largo
+ok 55 - sala rechaza mensaje no texto
+ok 56 - formulario de sala -> 303 a la sala
+ok 57 - formulario rechaza campo autor
+ok 58 - sala rechaza POST de otro origen
+ok 59 - mensaje con HTML guardado como texto
+ok 60 - sala escapa HTML de mensajes
+ok 61 - sala /datos conserva el texto tal cual en JSON
+ok 62 - ruta de sala desconocida -> 404
+ok 63 - sala sin borrado -> 404
+ok 64 - Chati ve el mensaje de Yuri por MCP
+ok 65 - límite de mensajes rechaza
+ok 66 - rate limit de escrituras
+ok 67 - rate limit también en la sala
+ok 68 - sala /ws sin upgrade -> 426
+ok 69 - sala /ws con upgrade acepta WebSocket
+ok 70 - mensaje nuevo dispara aviso WebSocket
+
+70 pruebas pasadas.
+✔ puente-mcp/test/puente.test.mjs (569.178159ms)
+✔ registro, sala privada, unión y presencia de dos jugadores (1401.958752ms)
+✔ borrar sala: solo quien la creó, invitado y tercero no, la otra sala queda intacta (892.004849ms)
+✔ editar sala: creador cambia nombre y siempre juntos, el otro lo ve, tercero no (771.9093ms)
+✔ época: inputs y órdenes de antes del resync se ignoran (2.421097ms)
+✔ comando tardío no se aplica divergente: late para resincronizar (0.309205ms)
+✔ margen de comando escala con la velocidad (x4 no vence antes) (0.210386ms)
+✔ asientos estables al volver y droppedIds del plan (1.454936ms)
+✔ ChunkAssembler no desaloja la transferencia viva (76.456451ms)
+✔ huella: duplicado no pisa y residuo viejo se poda (0.744819ms)
+✔ pestillo: solo toque corto no muestreado, sin A fantasma (0.931429ms)
+✔ ruta preferida manda y va primera (0.472429ms)
+✔ remapeo sin duplicados dentro ni entre acciones (7.111922ms)
+✔ exportar todo lleva la huella del juego (importar la comprueba) (3.013266ms)
+✔ servidor: espectador puede pedir botones, carrera WS, login por usuario (3.268159ms)
+✔ app: Detener sale de la sesión y la invitación usa la ruta viva (3.139275ms)
+✔ huella de época vieja no provoca desincronización falsa (4.861702ms)
+✔ deuda de ciclos: misma deuda de foto, mismos ciclos pedidos (2.262779ms)
+✔ foto reenviada y resync llevan los soltados (1.055406ms)
+✔ cargar estado sin paquete: ni reaplica ni diverge en silencio (0.913502ms)
+✔ trozos con mismo id y otro tipo no se mezclan (72.634781ms)
+✔ dos móviles simulados: pérdida, duplicados y reorden a x4 (324.608476ms)
+✔ espectador tras resync: la foto lleva la época y los botones entran (3.63454ms)
+✔ soltados reconciliados enteros en el resync (3 jugadores) (1.470358ms)
+✔ resync vieja que llega tarde no rebobina la sesión (0.379941ms)
+✔ primer trozo con meta grande cabe en el límite del relé (377.196245ms)
+✔ tres móviles y espectador: pérdida, duplicados y reorden en época 2 (328.34608ms)
+✔ espectador WASM: foto a mitad de sesión y huella idéntica después (3180.197882ms)
+✔ reintento por rutas: el éxito manda sobre el error de «ya está hecho» (34.527822ms)
+✔ expulsar a quien ya no está no expulsa a otro (ambos servidores) (2.208717ms)
+✔ LinkClient: reconectar cierra el socket viejo y ya no procesa (3.017553ms)
+✔ zip corrupto se rechaza por CRC, no se carga en silencio (1.366993ms)
+✔ bajar de x4 a x1 drena el pipeline: la pulsación nueva no espera 1,6 s (6.178801ms)
+✔ cuatro móviles y espectador a x4: pérdida, duplicados y reorden (278.382502ms)
+✔ cola serie: las subidas propias no se solapan ni se pisan (430.402072ms)
+✔ pausa sincronizada: el reenvío viejo no vuelve a pausar (2.852074ms)
+✔ credenciales y voz: guarda anti-doble-toque (1.015505ms)
+✔ cuatro móviles y espectador: pérdida y duplicados a x2 (369.476349ms)
+✔ servidor: un PUT de ajustes viejo no pisa el nuevo (495.743347ms)
+✔ servidor: expulsar a un espectador funciona y no echa a otro (811.22206ms)
+✔ voz, pausa y espectador: guardas en app.js (460.16676ms)
+✔ mando restablecido no resucita desde la copia vieja ni la cuenta (3.865556ms)
+✔ aplicar ajustes de la cuenta no los marca más nuevos (1.383698ms)
+✔ cuatro móviles y espectador: pérdida y duplicados a x4 (511.7827ms)
+✔ servidor: al salir el último jugador, el espectador sale también (1186.207444ms)
+✔ servidor: expulsar avisa al expulsado; cambiar código no a quien lo cambia (1006.123931ms)
+✔ app: soltado sin órdenes, trucos propios, espectador y nube en vuelo (132.75959ms)
+✔ ajustes: anidados saneados, desconocidos fuera, futuro recortado (2.31676ms)
+✔ mando: registro con fecha futura no gana siempre (1.447374ms)
+✔ zip del juego: CRC comprobado al extraer (2.088116ms)
+✔ lockstep 2/3/4 y espectador con pérdida y duplicados (120.502169ms)
+✔ servidor: PATCH rechazado no cambia nada; nube sin huella no borra juegos (753.921332ms)
+✔ app: una sola resync, voz con sala, aviso al parar, pausa e importar (133.206762ms)
+✔ trozos: mismo id de dos remitentes no se mezcla ni se bloquea (12.03009ms)
+✔ ajustes: registro de mando enorme no infla la sincronización (6.183578ms)
+✔ lockstep 2/3/4 y espectador con pérdida, duplicados y reorden (59.278689ms)
+✔ servidor: tamaño entero, color no pisado, espectador sin listo ni ack (1083.582778ms)
+✔ app: guardas de coop, blanco, mando, soltado, foto vieja y voz (127.801964ms)
+✔ lockstep 2/3/4 con resync de época: nadie rebobina ni diverge (43.589533ms)
+✔ servidor: null, expulsar, ajustes sin fecha, juntos, espectador, config (4011.369668ms)
+✔ app: voz no va a espectadores y su sala se lista sin Borrar (127.933542ms)
+✔ actualización: una ruta con sello viejo no oculta la nueva (203.876722ms)
+✔ dos móviles 2/3/4 y espectador con pérdida/duplicados/reorden (147.976357ms)
+✔ servidor: expulsar sin guestId, JSON roto, 413, espectador en /api/me, presencia (673.292774ms)
+✔ cuerpo HTTP atascado no cuelga rutas ni actualización ni API (3421.842824ms)
+✔ LinkClient reconecta sin evento close y enviar nunca lanza (4.632067ms)
+✔ meta de foto con acentos cabe en el relé y se reensambla (19.089384ms)
+✔ zip con .gba duplicado: huella y emulador usan la misma copia (2.151582ms)
+✔ credenciales no-texto y remapeo con botón agarrado (5.493081ms)
+✔ dos móviles 2/3/4 + espectador, pérdida/duplicados/reorden, resync de época (143.403708ms)
+✔ app y servidores: nube, biblioteca, espectador, expulsar en Cloudflare (6.640244ms)
+✔ servidor: contraseña numérica 400, nombres objeto, report y ajustes con tope (321.408619ms)
+✔ BACK/DPAD_CENTER/ENTER solo son B/A con fuente gamepad/joystick (2.038341ms)
+✔ retirar otro dispositivo no suelta; la repetición re-registra (0.482735ms)
+✔ canal de avisos bloqueado: no activadas y sin true falso (0.280581ms)
+✔ stick/hat entra por índices de cruceta y respeta el remapeo (6.306353ms)
+✔ salir de Jugar quita el inmersivo (expulsión/borrado en fullscreen) (1.446102ms)
+✔ la pausa para todos no queda huérfana si quien pausó se va (0.274021ms)
+✔ minimizar en cooperativo pausa para todos y al volver sigue (0.258168ms)
+✔ la velocidad elegida no se bloquea 10 s ni revierte sola (1.075205ms)
+✔ espectador esperando mucho re-pide foto nueva (0.489936ms)
+✔ trozos: cola atascada sale por WS y un envío fallido se reintenta (0.55899ms)
+✔ turbo se sube a la cuenta y doble toque rápido no se traga (0.444878ms)
+✔ importar estado en el hueco 1 no pisa un cooperativo (0.23303ms)
+✔ ajustes de la cuenta se aplican completos al descargarlos (0.190185ms)
+✔ exportar todo captura el contexto y no mezcla sala/juego (0.7459ms)
+✔ voz: pista terminada limpia reproductor y micrófono muerto avisa (0.75182ms)
+✔ remapeo: salir de Configuración cancela la captura armada (0.118828ms)
+✔ asiento soltado: un nuevo lo ocupa en su índice, nadie activo se renumera (2.43665ms)
+✔ asiento soltado: con varios soltados se ocupa el primero y los demás siguen soltados (0.270697ms)
+✔ rejoin del mismo conserva su sitio; el sustituido vuelve como nuevo si hay hueco (0.387342ms)
+✔ sin llenar la sesión, el nuevo se añade y el soltado conserva su asiento (0.207973ms)
+✔ pestillo: sin muestreo no caduca por tiempo; el primer muestreo lo lleva una sola vez (0.501283ms)
+✔ pestillo: clearLatch (cambio de contexto) lo borra aunque no se haya muestreado (0.174382ms)
+✔ ejes raw: gatillos a -1 en ejes 2/3 no producen left/up permanentes (1.815246ms)
+✔ ejes standard: los dos sticks siguen actuando como cruceta (0.398399ms)
+✔ ejes raw con perfil: la cruceta llega por el hat, no por los ejes 2/3 (0.451037ms)
+✔ desconectar otro mando distinto del activo no suelta botones ni avisa (3.96103ms)
+✔ desconexión sin mando activo registrado suelta lo que quedara (sin botones pegados) (0.416736ms)
+✔ nombre simple: Xbox sin el nombre largo ni el vendor (0.42614ms)
+✔ nombre simple: PlayStation 4/5 según el perfil (0.269014ms)
+✔ EasySMX-M15: Modo Xbox solo con mapping standard o xinput confirmado (0.353431ms)
+✔ nombre simple: el paréntesis STANDARD GAMEPAD se quita en cualquier mando (0.282193ms)
+✔ db antigua sin bannedIds carga y la sala vieja sigue usable (136.429804ms)
+✔ expulsado no reentra ni como jugador ni como espectador; código nuevo limpia el veto y no va a espectadores (770.776288ms)
+✔ cuota de salas por usuario: 10 sí, la 11 no; reentrar en una tuya sí (237.738543ms)
+✔ cuota de partidas nube: 8 juegos sí, el 9 no; sustituir sí; historial recortado a 5 (264.426961ms)
+✔ descarga: otra versión 404, la actual se sirve (10.899441ms)
+✔ espectador: spectate-request e input-request en bucle quedan acotados (1471.941669ms)
+✔ auth Node: ráfaga de login malo no salta el límite; dos recover con el mismo código, solo uno gana (2005.179074ms)
+✔ proxy Render: hop-by-hop fuera, corte a mitad no pega JSON, aborto no tumba, WS pasa (745.927144ms)
+✔ Cloudflare (estático): vetos, cuotas, auth reservada y revalidada, sockets, descarga, espectador (42.416391ms)
+✔ ejes de otro dispositivo no sueltan stick/gatillos del activo (2.475648ms)
+✔ APK distribuida: sin depuración WebView y sin allowBackup (0.341073ms)
+✔ no duplicable abortada en la 1ª vía (WebView) no prueba la 2ª (4.251606ms)
+✔ no duplicable abortada en la 1ª vía (nativa) no prueba la 2ª (1.794696ms)
+✔ no duplicable ya abortada: rechaza sin llamar al puente (4.495212ms)
+✔ no duplicable sin abortar: si la 1ª vía no conecta, cae a la 2ª (47.780989ms)
+✔ duplicable (GET) sigue en carrera por las dos vías (4.268241ms)
+✔ recover/report/DELETE no se repiten por otra ruta (1.494084ms)
+✔ autopausa no despausa la pausa manual del compañero (0.297657ms)
+✔ trozos: la cola WS no se salta y reintentos son por trozo (0.546551ms)
+✔ cambio de código migra datos locales del invitado y la fijada (0.266991ms)
+✔ controles solo-dueño ocultos para invitado/espectador (0.183866ms)
+✔ sesiones pendientes con tope de memoria (0.240892ms)
+✔ topes declarados: ~4 MB ensamblado, trozos acotados, 256 completados (1.500414ms)
+✔ foto de 4 jugadores (~1,6 MB) y paquete de justo 4 MiB se ensamblan enteros (370.356912ms)
+✔ total de trozos por encima del tope se rechaza sin crear incompleto (0.667953ms)
+✔ trozo más grande que el que produce chunkMessage se rechaza (0.343997ms)
+✔ acumulado: todos los trozos llenos no pasan de 4 MiB ensamblados (13.358314ms)
+✔ duplicado de un trozo no suma dos veces al acumulado (0.964709ms)
+✔ completados: tope de 256 expulsando los más viejos (2.775719ms)
+✔ completados: duplicado ignorado 2 minutos y luego el id se puede reutilizar (0.229665ms)
+✔ incompleto caducado no se mezcla con el id reutilizado (1.43788ms)
+✔ currentPad: el activo manda aunque otro mando vaya primero en la lista (2.194226ms)
+✔ currentPad: mismo modelo e id, manda el índice activo (0.453812ms)
+✔ currentPad: sin activo se adopta el primero real; sin mandos, null (0.308533ms)
+✔ currentPad: si el activo ya no está, pasa el puesto al que queda (0.211848ms)
+✔ poll sin argumento une los mandos y el activo manda en el estado (4.082412ms)
+✔ stick: arriba/abajo intercambiados, stick arriba da down y al revés (0.711348ms)
+✔ stick: solo se invierten las direcciones remapeadas (0.347051ms)
+✔ stick: izquierda/derecha intercambiadas y doble intercambio (1.43174ms)
+✔ stick: sin remapeo de direcciones, direcciones literales de siempre (0.461633ms)
+✔ stick: permutación de direcciones (cruceta girada) también se respeta (0.313ms)
+✔ stick: botón de dirección asignado a A no convierte el stick en A (0.229244ms)
+✔ hat raw: respeta el intercambio arriba/abajo e izquierda/derecha (0.950648ms)
+✔ cambiar código: espectador fuera de la sala, aviso sin código, socket cerrado; jugador con código (1511.87496ms)
+✔ settings obsoleto: 409 con ajustes actuales; sin fecha y sin nada guardado vale (295.807686ms)
+✔ PATCH sala: goal/note objeto quedan vacíos; config grande 413 sin aplicar el resto (310.946495ms)
+✔ report: 10 informes valen, el 11 es 429 en español; otro usuario no queda bloqueado (497.875671ms)
+✔ change-password, recovery-code y admin: fallos acotados como auth, aciertos no cuentan (2781.18593ms)
+✔ Cloudflare (estático): espectadores fuera, límites, 409 y PATCH como en Node (5.80569ms)
+✔ 2/3: open-leave al cambiar y entrada sin pausa con intento y ACK tardío (5.853151ms)
+✔ 4/5: fotos llevan velocidad, trucos, pausa y órdenes arrastradas (1.19844ms)
+✔ 6/7/8: destinos activos, retraso adaptable y pendingSpeed propio (0.735946ms)
+✔ 11: espectador reintenta pedir la foto (0.368193ms)
+✔ 12: secuencia de pausa global, no por emisor (64.111418ms)
+✔ 21: trucos bloqueados como espectador o sin sesión lista (1.01863ms)
+✔ 23: no-molestar cubre mensaje rápido y compañero entró (0.584498ms)
+✔ 24/26/27/28: mensajes honestos, nombre simple, guía e importar estado (0.536405ms)
+✔ 1: asiento soltado se reutiliza y un soltado no-miembro no invalida (3.504874ms)
+✔ 2: al cambiar de sesión lista multijugador se manda open-leave (0.418749ms)
+✔ 6: destinos coop solo activos, nunca el soltado (0.301272ms)
+✔ 7: con directo bueno el retraso objetivo baja del inicial (0.540131ms)
+✔ 8: dos velocidades mismo frame se aplican por orden real de creación (2.244201ms)
+✔ 4: órdenes pendientes se arrastran en resync, load-state no (1.094053ms)
+✔ 10: el ritmo conserva la deuda con tope, no la descarta (0.491628ms)
+✔ 9: pulsación larga soltada sin muestreo queda enganchada (0.610106ms)
+✔ 29: mapa parcial no deja acciones muertas (3.146366ms)
+✔ 22: remapeo raw respeta índices capturados y no mata acciones (1.348675ms)
+✔ 27: guía coop sin «listo» y con misma compilación (1.951922ms)
+✔ 19: checkForUpdate no despierta Render US y la descarga va por la ruta que anunció (O1 1234) (1.884781ms)
+✔ 13: partidas en claves/archivos propios con migración y tope global (1.365141ms)
+✔ 14: cubo por IP sola, tope de entradas y hash ficticio (0.371678ms)
+✔ 15: cuerpo Cloudflare con tope antes de bufferear (0.270206ms)
+✔ 16: inject no repite lo no duplicable si pudo llegar (0.209295ms)
+✔ 17: revalidación tras await en WS y subida Cloudflare (0.280211ms)
+✔ 18/20: límites join/escrituras y estadísticas persistidas (0.207471ms)
+✔ 25/28: mando modo teclado y Toast según tipo (0.351007ms)
+✔ 13 Node: migración db.json inline -> archivos, reinicio y descarga (869.112404ms)
+✔ C1 ACK con attempt y commit solo del intento confirmado (4.011165ms)
+✔ C2 órdenes durante la entrada van en diario o commit, no se pierden (0.638419ms)
+✔ C3 espectador órdenes frame original y no guarda estado (0.473501ms)
+✔ C4 espectador pausado pide foto y Ver fuerza (1.182196ms)
+✔ C5 sin start no definido en rama caducada (0.500141ms)
+✔ C6 drenaje no anulado por subida intermedia (1.297679ms)
+✔ C7 plan no supera tamaño de sala (0.626992ms)
+✔ C7 pestillo fantasma al remapear suprimido (0.606531ms)
+✔ C8 open-leave tardío no suelta a quien volvió (0.927112ms)
+✔ S1 lote CF troceado a 128 (0.624088ms)
+✔ S2 migración fusiona por updatedAt e historial por id (0.268884ms)
+✔ S3 firma historial incluye histIndex y orden (1.333152ms)
+✔ S4 core antes de borrar; Node no borra desconocidos (0.25972ms)
+✔ S5 cuotas seguras y sustitución menor permitida (0.430337ms)
+✔ S6 cubo IP suave, registro propio (0.297717ms)
+✔ S7 subida CF revalida sesión tras await (0.188273ms)
+✔ S8 Node corta lectura al superar tope (0.138337ms)
+✔ S9 admin/users con username existente devuelve lista (0.238107ms)
+✔ U1/U3 botón Salas sin ReferenceError y invitado migra (0.395304ms)
+✔ U2 soltar A/B con Turbo sin pulsación extra (0.409856ms)
+✔ U4 inject mismo criterio que web (0.132689ms)
+✔ U5 voz espectador se apaga y no oye (0.75217ms)
+✔ U6 remapeo raw índice = defecto estándar respetado (2.709129ms)
+✔ U7 copia pendiente al elegir juego dentro de sala (0.245319ms)
+✔ U8 atrás Android una pulsación y Salir web sale (0.591428ms)
+✔ U9 Toast Android encolado en inmersivo (0.17984ms)
+✔ U10 carrera fullscreen con generación (0.302174ms)
+✔ U11 trucos fallo no sobrescrito (0.168473ms)
+✔ U12 pointercancel mover botones (0.198648ms)
+✔ U13 recordatorio y Solo wifi honestos/operativos (0.118027ms)
+✔ U14 biblioteca valida cabecera/logo GBA (0.846862ms)
+✔ U15 lista remapeo repinta fila intercambiada (0.30639ms)
+✔ U16 mando teclado flechas sin scroll, campos intactos (0.160201ms)
+✔ U17 nombre mando genérico largo recortado simple (1.33165ms)
+✔ Node S2/S4 migración fusiona y no borra desconocidos (226.340793ms)
+✔ Node S6/S9/S8 login correcto tras fallos, admin users, cuerpo grande (3290.651259ms)
+✔ K1 ampliación 2->3 sin ReferenceError ni foto vieja (318.638018ms)
+✔ K2 botones de quien entra se guardan hasta el commit de su intento (0.946672ms)
+✔ K3 pausa/velocidad/trucos viajan en diario y config, sin go (1.638381ms)
+✔ K4 drop en frame pactado: botones previos respetados, desde ahí cero (3.22881ms)
+✔ K5 espectador con load-state pendiente pide foto tras ese frame (1.555076ms)
+✔ K6 foto espectador vieja no pisa nueva (0.857829ms)
+✔ K7 save de entrada caduca y se pide fresco (0.75927ms)
+✔ K8 Ver reintenta forzando hasta foto nueva, espaciado (3.293597ms)
+✔ K9 meta foto con trucos máximos cabe en el relé y se reconstruye (70.936089ms)
+✔ S1 cuota 503 con código no es sin conexión (0.932951ms)
+✔ S2 identidad recortada, contraseña con máximo, techo de cuerpo igual (1.256838ms)
+✔ S3 recover inválido consume y unchanged antes que la cuota (0.585289ms)
+✔ S4 doc ping anti-sueño y ruta desconocida 404 (0.315233ms)
+✔ U1 conflicto nube no arrastra de pantalla (0.297687ms)
+✔ U2 borrar juego en uso bloqueado en coop y avisado en solitario (0.23938ms)
+✔ U3 hueco distingue solo y entre todos (0.697748ms)
+✔ U4 solo wifi reconecta al volver wifi o desactivar (0.230205ms)
+✔ U5 toasts Android por cola y notificación con puerta inmersivo (0.147121ms)
+✔ menores: mover botones, casilla, recordatorio, voz, trucos (1.335045ms)
+✔ servidor: /api/nope 404 sin sesión y /api/me 401 (17.42946ms)
+✔ servidor: contraseña >128 rechazada y cuerpo >64 KiB 413 (85.858002ms)
+✔ servidor: recover con contraseña inválida consume intento (411.06684ms)
+✔ servidor: re-subir la misma partida devuelve unchanged (287.416162ms)
+✔ L1 drop durante la entrada va en el diario y todos montan igual (2.937102ms)
+✔ L2 trucos durante la entrada vencen en su frame del diario (5.598529ms)
+✔ L3 reintento de foto espectador no invalida la foto en vuelo (0.916717ms)
+✔ L4 espectador x4: reenvío amplio y foto si el atraso es grande (3.966858ms)
+✔ L5 máscara SIO recalculada tras resync y al cruzar el drop (1.981256ms)
+✔ L6 quien entra se va durante la ampliación: cancelar al salir (1.45756ms)
+✔ V1 voz apagar/encender: audio entrante recreado y muted reseteado (2.372314ms)
+✔ V2 estado entre todos en hueco propio, sin pisar el local (1.083017ms)
+✔ V3 trucos coop que no caben: avisar/bloquear antes, no truncar (1.175105ms)
+✔ V4 conflicto nube: se abre al llegar a Jugar, no en fullscreen (0.794002ms)
+✔ V5 Switch raw: Turbo en la Y física y etiqueta correcta (2.662709ms)
+✔ V6 Android BUTTON_14-16 visibles en web (índices 32-34) (1.800325ms)
+✔ V7 notificaciones Android: hilo UI y cola escalonada (0.308904ms)
+✔ menor inject: un release no resucita el mando conectado (0.202024ms)
+✔ menor velocidad espectador/no listo: selector coherente (0.545699ms)
+✔ menor solo wifi: ethernet/unknown no bloquea, presencia y nube sí (0.596556ms)
+✔ menor mapa de cuenta nulo no pisa el local personalizado (0.282955ms)
+✔ M1 reenvío 3600 frames troceado bajo 16 KiB, espectador x4 alcanza (11.922338ms)
+✔ M2 órdenes tardías se fusionan sin duplicar y viajan en la foto (2.524122ms)
+✔ M3 foto espectador: meta capturada antes del await, mismo frame (1.641506ms)
+✔ M4 commit: reenvíos hasta confirmar y duplicados seguros (1.250148ms)
+✔ M5 quien entra falla/para antes de ready avisa al coordinador (1.007944ms)
+✔ W1 remapeo: lo mantenido/stick no se repulsa durante la captura (8.827379ms)
+✔ W2 velocidad coop/espectador no se guarda como propia (0.578559ms)
+✔ W3 trucos: pre-comprobar y revertir si no cabe o no se publica (0.380322ms)
+✔ W4 hueco entre-todos: visible, exportable, en exportar todo, accept zip (3.139316ms)
+✔ W5 ajustes por juego se aplican al cambiar y no se pisan (1.127634ms)
+✔ menor V4: Decidir luego conserva el conflicto (0.368073ms)
+✔ menor V7: cola de avisos en orden, sin toast encima del banner (0.638729ms)
+✔ menor Android: keepalive honesto e inject blob error no dice guardado (0.635214ms)
+✔ menor táctil: pointerId y pressed por fuentes (0.430527ms)
+✔ menor trucos solitario: error del núcleo no persiste activado y repinta (0.343166ms)
+✔ N1 órdenes pendientes conservan frame original en diario/commit (8.740489ms)
+✔ N2 commit reenviado idempotente; pauseSeq en diario/config (1.942387ms)
+✔ N3 espectador recupera atraso sin tirones y pide foto si es grande (1.194023ms)
+✔ N4 save-state tardío no-anfitrión se reenvía y no queda varado (1.463838ms)
+✔ O1 descarga por la ruta que anunció, con fallback a la principal (2.083479ms)
+✔ O2 cuota de cuentas recomprobada tras PBKDF2 y al insertar (0.53937ms)
+✔ O3 comentario ping: solo Europa, no las dos rutas Render (0.292149ms)
+✔ P1 ajustes por juego: guardar al cambiar/cerrar, cuenta no escribe (0.511008ms)
+✔ P2 puerta inmersivo Android solo en primer plano (0.271167ms)
+✔ P3 error de descarga en fullscreen se encola, sin div encima (0.434483ms)
+✔ P4 importar zip entre-todos va al hueco coop (0.315644ms)
+✔ P5 exportación honesta y evento de error nativo a la web (0.906301ms)
+✔ P6 voz sin sala no abre micrófono (0.638038ms)
+✔ P7 keepalive que falla avisa a la web y desmarca (0.544147ms)
+✔ P8 renderStateSlots con guarda de generación/contexto (0.300301ms)
+✔ P9 trucos obsoletos tras logout/borrar y guardas ?. (1.05893ms)
+✔ P10 cola de avisos se vacía tras exit aunque no llegue evento (0.370006ms)
+✔ P11 deslizar dedo por la cruceta cambia dirección sin levantar (1.237328ms)
+✔ P12 segundo mando nativo no roba ni suelta: refs por dispositivo (0.267152ms)
+✔ W2 velocidad revertida restaura settings.speed (1.683258ms)
+✔ Q1 reenvío de miembro válido se acepta aunque el autor sea otro (4.528141ms)
+✔ Q2 commit/abort rancios no repausan ni revierten la sesión viva (2.09679ms)
+✔ Q3 commit tardío no se aplica retroactivo y las órdenes no se pierden (1.828046ms)
+✔ Q4 backlog usa delay×velocidad: al día no hay atraso inventado (0.571308ms)
+✔ Q4 el acumulador no se infla con frames extra no ejecutados (2.635559ms)
+✔ R1 sin control muerto: nadie espera y el texto ya no miente (1.244799ms)
+✔ R2 si cae la Gamepad API pero el nativo sigue, no dice desconectado (5.3263ms)
+✔ R3 segundo mando Gamepad API se une como el nativo (2.271662ms)
+✔ R3 captura de remapeo también escucha el segundo mando (2.535669ms)
+✔ R4 puerta de avisos Java: encolados salen en segundo plano (5898.125325ms)
+✔ R5 recuperación sin bajar la pantalla sola (0.786281ms)
+✔ R6 ahorro de batería: texto honesto con lo que hace de verdad (66.300837ms)
+✔ R7 al cortarse el micro se limpia audio entrante y silencio (5.963518ms)
+✔ S1 orden ya vista no se encola; la marcada late sí se conserva (8.196331ms)
+✔ S1 anfitrión: late-command ya aplicada solo ack, sin resync (5.104898ms)
+✔ S2 velocidad y trucos durante la entrada van en el diario en su frame (2.519204ms)
+✔ S2 la partida exacta de quien entra viaja en la foto, no otra local (2.804913ms)
+✔ S3 pauseSeq y pausedBy viajan en el diario y se anotan en la sombra (1.321224ms)
+✔ T1 puerta de avisos Java: bloque reencolado conserva el orden (5783.95091ms)
+✔ U1 URI mal formada da 400, no 500; lo válido sigue igual (373.649838ms)
+✔ I2 puerta de avisos: dedupe contenido, tope requeue, hasQueued (6097.392242ms)
+✔ I2 un solo vaciado activo; lo nuevo espera y sale detrás (0.537277ms)
+✔ I1 fullscreen: deseo vigente y salida esperada por generación (1.392211ms)
+✔ notificación Android navega a sala/Jugar al tocarla (0.510497ms)
+✔ segundo mando nativo: exclusión por dispositivo en Android (0.500662ms)
+✔ S1 pages-proxy fija el origen ante doble barra (8.906979ms)
+✔ S3 proxy Render responde 400 JSON a URI mal formada (422.297609ms)
+✔ Node: HEAD/405, ready en sala, room-event saneado, LS2 mal formado (1465.028175ms)
+✔ Node sin trust proxy: XFF inventado no salta el límite auth (3004.445635ms)
+✔ Cloudflare: cuota core, HEAD/Range, LS2, zombi por socket, migrate (1.044549ms)
+✔ dropNeedsResync: duplicado ya soltado no resincroniza (1.77792ms)
+✔ coopDelayTarget usa el peor RTT y nunca pasa de 32 (0.603326ms)
+✔ comando a >3600 frames queda late recuperable, no descartado (1.412772ms)
+✔ resetToFrame conserva vistas: aplicada no se reaplica vía late (1.830409ms)
+✔ época anterior: save-state no reflejado no se descarta (0.536015ms)
+✔ speedIntentPlan: propia vieja distinta no bloquea la nueva (0.49286ms)
+✔ reassert trucos vence tras la orden vieja que viaja en la foto (2.745845ms)
+✔ load-state pendiente se conserva y se re-propone en sesión nueva (1.808607ms)
+✔ prunePendingLoads nunca desaloja el paquete referenciado (0.791589ms)
+✔ carryLateCommands drena late de otros, no las mías ni las de la foto (1.513734ms)
+✔ sendCoop: RTC a uno y WS fallando no es «enviado a todos» (1.286041ms)
+✔ sendCoopChunks aborta visible sin saltar el trozo (1.959023ms)
+✔ preserveSentInputs repone los bits enviados, sin remuestrear (0.420942ms)
+✔ beginCoopSession valida antes de subir la generación (0.811148ms)
+✔ nextPauseSeq no depende solo del reloj local desfasado (0.334432ms)
+✔ hash espectador guarda huella por jugador y detecta divergencia (1.725792ms)
+✔ resetMapping con botón nativo mantenido suelta la acción vieja (2.18334ms)
+✔ menores interfaz 1321 presentes en app/inject/index (1.53828ms)
+✔ notificación web: tocarla navega (onClick) y enfoca (0.522665ms)
+✔ keydown repeat no mantenido se trata como pulsación (0.144467ms)
+✔ EasySMX nativo sin dato de modo no inventa Modo Xbox (2.041897ms)
+✔ drop duplicado anterior a frame ejecutado pide resync; mismo/posterior no (2.619475ms)
+✔ makeCommand secuencia tras órdenes propias pendientes: desactivar a x1 gana a activar a x4 (2.260686ms)
+✔ lateCommandIds no crece sin tope (1.28502ms)
+✔ coopDelayTarget baja hacia el ping WS de todos los activos (0.609325ms)
+✔ reassertLocalIntent republica trucos si una orden propia vieja de la foto contradice mi lista (3.052925ms)
+✔ captureLocalIntent conserva velocidad aplicada y reassert la re-propone sin pisar orden más nueva (2.983461ms)
+✔ capture/repropose carried conserva TODOS los load-state pendientes (2.788268ms)
+✔ cancelOpenExpansion reenvía abort/reject y registra la abandonada (3.00907ms)
+✔ rejectOpenJoin reenvía espaciado más de 3 s (0.875264ms)
+✔ saveCoopStateSlot captura el bundle ya, la escritura va en cola (55.312362ms)
+✔ sendCoopChunks aborta si la cola WS lleva 30 s atascada (1.892292ms)
+✔ sendCoopChunks no bloquea por RTC no usable del destinatario real (1.600354ms)
+✔ sendOpenHello con sesión lista tampoco saluda con trucos que no caben (1.013302ms)
+✔ timeout de load-state limpia el conservado y cargar limpia solo ese bundle (1.128435ms)
+✔ proxy Render 400 JSON en query mala, upgrade // y clientError (439.998346ms)
+✔ Node paridad: //autoridad 400, OPTIONS 204, link 400, beta JSON, Range BigInt (600.032274ms)
+✔ Node migrate-user respeta MAX_USERS y MAX_ROOMS (943.383362ms)
+✔ CF reserveAuthAttempt poda y comprueba sin crear; crea solo al aceptar (0.458379ms)
+✔ CF cuota antes de mutar y menores de servidor (1.008184ms)
+✔ docs servidor al día: salas 2-4, WebRTC, pausa, rutas Europa (56.530691ms)
+✔ pantalla completa: cero avisos de la app sobre el juego (2.998634ms)
+✔ todos los botones del mando llegan, se mantienen y se sueltan (16.759073ms)
+✔ sticks como cruceta en las cuatro direcciones, sin quedarse pegados (0.744528ms)
+✔ táctil/teclado: cada botón tiene código y llega a HeldInput (1.021745ms)
+✔ dos fuentes con el mismo botón: soltar una no lo apaga ni lo repite (0.4597ms)
+✔ en solitario retraso 0: Start se ejecuta en el mismo paso, sin esperar (1.229317ms)
+✔ coop: retraso mínimo según ping y todos los botones en su frame (77.595181ms)
+✔ la app no mete trabajo pesado ni ráfagas durante la partida (4.385177ms)
+✔ sello de compilación existe y sale en diagnóstico y Configuración (5.070025ms)
+✔ caché no tapa republicaciones: sw, WebView y descarga (1.551571ms)
+✔ mando: eventos consumidos, Iniciar sin reentrada ni foco (5.861634ms)
+✔ situación exacta de Yuri: Iniciar arranca solo sin esperar (1.816418ms)
+✔ wasm: truco CodeBreaker y GameShark, varios a la vez, desactivar, borrar y borrar todos (215.460131ms)
+✔ wasm: truco multilínea condicional, añadido desactivado y normalización (95.59656ms)
+✔ wasm: códigos inválidos se rechazan sin añadir nada; errores en español (84.962126ms)
+✔ wasm: cargar otro juego borra los trucos; cargar un estado no los toca (98.822426ms)
+✔ beta clásica: menú en lista, ventanita en el juego y ajustes por apartados (3.076992ms)
+✔ build beta: paquete distinto, nombre Beta y versión 1.1.6-beta (0.470677ms)
+✔ estable sin cabecera nativa y pantalla completa permanente (4.905889ms)
+✔ 1.1.2: notificación de actualización una vez por versión y revisión periódica (6.861877ms)
+✔ beta clásica bien visible: menú en lista y abre en Cargar juego (0.705961ms)
+✔ START que llega antes de entrar en multijugador no se tira (186.176515ms)
+✔ el hijo termina la transferencia al recibir el RESULT, sin perderla (85.19028ms)
+✔ dos móviles con entrada escalonada al COOP completan el cable (1022.147409ms)
+✔ quien entra no trae su estado en vivo de jugador 1 solitario (1.933564ms)
+✔ dos móviles: anfitrión con foto + invitado fresco completan el cable (1015.394917ms)
+✔ compañero conectado compatible entra aunque su respuesta tarde (3.158664ms)
+✔ decisión de arranque: entra solo, sustituye solitario, no rompe multijugador (0.37306ms)
+✔ una sola verdad de cable: sala no es conectado, sesión sí (0.524368ms)
+✔ diagnóstico: cable jugador 1/2/3/4 siempre, con motivo si no arrancó (1.708726ms)
+✔ uno pulsa Iniciar y entran todos solos (2 jugadores), cable completo (1886.036376ms)
+✔ uno pulsa Iniciar y entran todos solos (3 jugadores), cable completo (3322.756591ms)
+✔ uno pulsa Iniciar y entran todos solos (4 jugadores), cable completo (6018.868487ms)
+✔ cableado en app y servidor: reenvío, acuse, presencia por id, diagnóstico (59.589696ms)
+✔ lockstep: la sesión arranca si los botones del compañero no se tiran (3.384834ms)
+✔ app: botones de otra sesión se guardan; entrada solo por commit (1.006922ms)
+✔ app: reset de la foto antes de montar consolas, sin borrar botones (0.474723ms)
+✔ app: sin adaptar retraso ni resync antes de que la sesión corra (0.47974ms)
+✔ emulador: cargar estado reanuncia el modo SIO real (GPIO/multijugador) (0.402525ms)
+✔ solitario: nunca se expulsa ni se espera a sí mismo (7.060084ms)
+✔ coop: el propio jugador nunca figura como que dejó de mandar (0.514803ms)
+✔ espectador no es el jugador 1: puede soltar al anfitrión si se va (0.228754ms)
+✔ app: soltar compañero nunca te nombra ni te suelta a ti (1.289627ms)
+✔ pantalla completa: avisos de sesión también en cola, cero encima (0.328223ms)
+✔ para todos: ninguna posición de jugador se expulsa a sí misma (53.745648ms)
+✔ ROM estricta tipo Pokémon: rodajas completan el handshake, frames no (486.24485ms)
+✔ dos casas con latencia ~155 ms: consolas idénticas y cable completo (1899.821563ms)
+✔ ROM estricta con 3 jugadores: rodajas completan el handshake en todas las casas (3606.631434ms)
+✔ ROM estricta con 4 jugadores: rodajas completan el handshake en todas las casas (5709.752662ms)
+✔ coop: la huella coincide entre móviles con heap e historial distintos (8307.145356ms)
+✔ coop: RTC determinista + resync atómico converge con desync inyectado (10991.187361ms)
+✔ huecos 1→2: primera transferencia tras el commit con el nuevo dentro (831.18811ms)
+✔ huecos 2→3: primera transferencia tras el commit con el nuevo dentro (1182.797963ms)
+native/linklab/online_sio.c: In function 'OnlineSIOSetPlayerCount':
+native/linklab/online_sio.c:356:2: warning: this 'if' clause does not guard... [-Wmisleading-indentation]
+  356 |  if(count<2)count=2; if(count>4)count=4; driver->playerCount=count; _updateReadyBits(driver); _maybeFinishParent(driver);
+      |  ^~
+native/linklab/online_sio.c:356:22: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'if'
+  356 |  if(count<2)count=2; if(count>4)count=4; driver->playerCount=count; _updateReadyBits(driver); _maybeFinishParent(driver);
+      |                      ^~
+✔ huecos 3→4: primera transferencia tras el commit con el nuevo dentro (1312.95861ms)
+✔ huecos nativos: reposo completo y 1→2 exacto sin normalizar (2185.778933ms)
+✔ integración: diario/receptor/gate/asientos estables y límites (12.280195ms)
+✔ integración: app cablea foto en reposo, diario, sombra y commit (3.229892ms)
+✔ integración 1→2: sombra alcanza sin rebobinar y commit amplía (1011.571853ms)
+✔ integración 2→3: sombra alcanza sin rebobinar y commit amplía (1373.547366ms)
+✔ integración 3→4: sombra alcanza sin rebobinar y commit amplía (1779.345443ms)
+✔ orquestación 1→2: pérdida/duplicados/reorder en todo (96.410442ms)
+✔ orquestación 2→3: pérdida/duplicados/reorder en todo (87.484836ms)
+✔ orquestación 3→4: pérdida/duplicados/reorder en todo (83.202204ms)
+✔ orquestación: coordinador se va antes del commit (6.100433ms)
+✔ orquestación: entrante se va y overflow/load-state abortan visiblemente (4.110134ms)
+✔ orquestación: commit tardío no se aplica retroactivo (20.590658ms)
+✔ orquestación: barrera no READY en un activo no parte en silencio (80.091491ms)
+✔ orquestación: participante delayed en ACK aplaza o aborta (102.554772ms)
+✔ barrera: paquete durante el freeze se retiene y se entrega tras el cambio (1.47783ms)
+✔ barrera: paquete previo en cola bloquea sin cambiar topología (1.420724ms)
+✔ barrera: no READY restaura callbacks/topología viejos (1.313603ms)
+✔ barrera: setter que lanza en el segundo emulador hace rollback completo (1.099191ms)
+✔ commit: expand false tras READY (coordinador) hace rollback completo (1.03218ms)
+✔ commit: expand false tras READY (sombra) hace rollback completo (0.35936ms)
+✔ commit: expand que lanza tras READY hace rollback y propaga (0.396436ms)
+✔ commit: expand y gate bien confirman; rollback posterior no deshace (0.30619ms)
+✔ commit: prevalidación de expand espeja sus motivos de false (0.27289ms)
+✔ commit: gate aborted tras expand real restaura también la sesión (1.486974ms)
+✔ commit: rollback con setter que lanza no queda marcado y se reintenta (0.601924ms)
+✔ commit: restore transitorio se reintenta y SIO vuelve atrás (0.534523ms)
+✔ commit: restore persistente no impide revertir la barrera SIO (0.349045ms)
+✔ commit: si fallan restore y rollback, AggregateError conserva ambos (1.280183ms)
+✔ sombra: diario completo con orden final, límites y lotes <16 KiB (9.254521ms)
+✔ sombra: transporte con pérdida, duplicados y reordenación se repone por secuencia (0.889556ms)
+✔ sombra: commit idempotente y abort que no parte la sesión (0.279801ms)
+✔ sombra 2→3: replay igualito sin pausar ni rebobinar (974.470817ms)
+✔ sombra 3→4: replay igualito sin pausar ni rebobinar (1407.899415ms)
+✔ sombra: foto en mitad de transferencia SIO se rechaza hasta reposo (106.815692ms)
+✔ sombra 2→3: barrera MODE/READY sin alterar las consolas viejas (1302.486671ms)
+✔ sombra 3→4: barrera MODE/READY sin alterar las consolas viejas (1892.129059ms)
+✔ sombra 1→2: replay exacto con SC de RCNT repuesto al cargar la foto (416.666211ms)
+✔ sombra: entrante lento cancela sin tocar la viva; coordinador que se va aborta (0.831809ms)
+✔ misma huella: .gba, .zip, zip con otro nombre y zip con .sav dentro (80.034916ms)
+✔ ROM realmente distinto: huella distinta y queda fuera con aviso (4.00173ms)
+✔ mismo juego .gba vs .zip: sesión conjunta permitida (diagnóstico de Yuri) (1.591381ms)
+✔ sesión propuesta con huella distinta dentro: se detecta y no se entra (0.524588ms)
+✔ resync automática: intentos 1, 2, 3 y para (sin bucle intento 1) (0.723577ms)
+✔ compañero que deja de mandar botones: se suelta y la partida sigue (2.869941ms)
+✔ muestreo acotado y reenvío del frame atascado (1.168875ms)
+✔ retraso con ping ~155 ms cubre la ida por el relé (3.556152ms)
+✔ cableado en app: huella del ROM, tracker, soltar, guía y salida (4.343154ms)
+✔ zip con varios .gba en distinto orden: mismo juego y misma huella (4.913811ms)
+✔ directo con pong reciente se usa; sin pong reciente, no (1.418801ms)
+✔ chooseCoopTransport: muerto en silencio => WebSocket; rescate siempre WS (1.241075ms)
+✔ dos móviles: el directo muere en silencio y los botones siguen por la sala (122.14025ms)
+✔ app.js: pong vigilado y rescate por WebSocket (2.038582ms)
+✔ ChunkAssembler lleno de incompletos no tira la foto nueva (87.233579ms)
+✔ foto reenviada lleva el frame real e ids de trozos únicos (2.973506ms)
+✔ directo muerto en silencio: los botones van por la sala (0.488484ms)
+✔ dos móviles: latencia, pérdida y foto por trozos, handshake completo (2790.582864ms)
+✔ estado capturado a mitad de transferencia no deja el cable colgado (1013.617988ms)
+✔ los trozos de incorporación son de ámbito sala (tipo en `of`, no en kind) (6.404299ms)
+✔ botones y demás mensajes de sesión no son de ámbito sala (0.785891ms)
+✔ app.js usa el helper y no mira message.kind para la foto (0.691278ms)
+✔ la partida de incorporación se reenvía con id nuevo cada vez (0.29249ms)
+✔ arrancar 1 solo en sala de 4, sin pulsar listo (56.904373ms)
+✔ arrancar 2 de 4: ausente y archivo distinto quedan fuera, no bloquean (0.405018ms)
+✔ diagnóstico real de Yuri: juega solo y se le dice por qué quedan fuera (0.244627ms)
+✔ listo no es puerta: ready false/true no cambia quién entra (0.499871ms)
+✔ lockstep de 1 jugador avanza sin esperar botones de nadie (1.415025ms)
+✔ siempre juntos ya no bloquea: sala de 4 con 1 presente puede avanzar (0.254482ms)
+✔ cableado en app: selección de presentes, solo sin link, llegada tarde (4.359848ms)
+✔ primitivas: 1→2 byte a byte sin READY y continuación de 300 frames (1357.715256ms)
+✔ primitivas: cargar foto conserva SC en el asiento 1 (112.320991ms)
+✔ primitivas: cargar foto conserva SC en el asiento 2 (120.707298ms)
+✔ primitivas: cargar foto conserva SC en el asiento 3 (180.216653ms)
+✔ primitivas: cargar foto conserva SC en el asiento 4 (191.030105ms)
+✔ primitivas: cl_sio_idle cubre colas JS/shim y overflow pegajoso (132.624708ms)
+✔ primitivas: captura atómica retiene el paquete y lo entrega una vez (190.531296ms)
+✔ primitivas: paquete previo al freeze bloquea la foto (HOST_INCOMING) (112.38702ms)
+✔ primitivas: coordinador multiconsola captura todas o ninguna (260.018609ms)
+✔ primitivas: coordinador congela/comprueba todas antes de capturar (1.581145ms)
+✔ primitivas: alloc() lanzando no deja la cola congelada ni pierde paquetes (101.947169ms)
+✔ primitivas: free() lanzando no deja la cola congelada ni pierde paquetes (116.725316ms)
+✔ relé ping 167: ritmo real 1,0x sin tirones y A a la primera (109.819954ms)
+✔ relé con jitter y parón del compañero: se recupera sin bloqueo (268.10805ms)
+✔ directo WebRTC medido: retraso mínimo según su ida real (31.779805ms)
+✔ muestreo sin saltos aunque la ejecución adelante (0.472589ms)
+✔ huella de estado rápida, sin tirón cada 5 segundos (81.950093ms)
+✔ cableado: botones por una vía y canal directo sin reenvío (4.731577ms)
+✔ coordinador: primer jugador activo; si se va, manda el siguiente (2.051091ms)
+✔ compatibilidad de entrada: sello y archivo exactos o aviso claro (0.602685ms)
+✔ plan de entrada libre 2/3/4, salida y reconexión, sala llena (2.053194ms)
+✔ decisión: la ampliación sustituye a su sesión anterior, también multijugador (0.45918ms)
+✔ entrada libre a sesión abierta (2 jugadores), foto conservada y cable completo (1897.344252ms)
+✔ entrada libre a sesión abierta (3 jugadores), foto conservada y cable completo (3511.201624ms)
+✔ entrada libre a sesión abierta (4 jugadores), foto conservada y cable completo (6118.232996ms)
+✔ cableado en app: anuncio, saludo, ampliación con foto, sin espera bloqueante (6.033963ms)
+✔ ciclos repetidos entrar/salir/volver: el cable se detecta siempre (6880.79712ms)
+✔ sustituir la sesión no invalida la nueva (bug 2238) (3.68111ms)
+✔ la sesión de los dos se forma desde dos solitarias (1.355276ms)
+✔ fallo al montar consolas no deja sesión muerta a medias (1.012551ms)
+✔ autocuración: sesión caída jugando se reabre sola (0.573201ms)
+✔ diagnóstico dice la verdad: caída jugando y ciclo de vida (2.289539ms)
+✔ sin estado de espera de partidas en app ni en coop115 (10.267692ms)
+✔ Iniciar nace en solitario y se anuncia; nadie espera a nadie (0.950348ms)
+✔ arranque multi sin foto se convierte en sesión abierta solo (0.436726ms)
+✔ texto de cable sin «esperando» y plan de entrada 2/3/4 intacto (1.712272ms)
+✔ igual para jugador 1, 2, 3 y 4: sin privilegio del jugador 1 (1.687605ms)
+✔ A corta con mando o táctil no se pierde: flanco para todos (87.282932ms)
+✔ velocidades válidas: solo x1, x2, x4; ciclo y bajada por escalones (1.434926ms)
+✔ gobernador: muy poco agresivo, x2/x4 se quedan con ping ~155 ms (0.565349ms)
+✔ app: la velocidad elegida nunca baja sola, ni solo ni en coop (1.452962ms)
+✔ lockstep a x2 con latencia: casas idénticas y más rápido de verdad (2271.93289ms)
+✔ lockstep a x4 con latencia: casas idénticas y más rápido de verdad (1917.499636ms)
+✔ espectador sigue la misma velocidad y termina idéntico (3192.279609ms)
+✔ app: botón Velocidad en coop y pantalla completa propone para todos (3.559587ms)
+✔ redundancia: cada paquete repite los últimos 40 frames (3.137253ms)
+✔ redundancia: un paquete perdido se repone con el siguiente (3.853408ms)
+✔ lockstep con pérdida de paquetes: las casas acaban idénticas (2209.776307ms)
+✔ resincronización automática: 15 s, espera entre intentos y tope (0.610768ms)
+✔ cableado ideas nuevas en la app: copia antes del coop, resync auto, diagnóstico descargable (60.97059ms)
+✔ lockstep determinista con 2 jugadores y latencia simulada (2478.679772ms)
+✔ lockstep determinista con 4 jugadores y latencia simulada (9035.064411ms)
+✔ desincronización detectada y resincronización con estado completo (699.194159ms)
+✔ espectador: sigue los inputs sin aportar botones (1.490559ms)
+✔ comprobación previa: mismo juego exacto, versión y ping (0.802255ms)
+✔ importar juegos: zip con acentos y espacios, .gba suelto y archivo grande (285.841766ms)
+✔ exportar todo e importar todo (juego, partida y estados) (9.171085ms)
+✔ diagnóstico copiable sin el juego dentro (0.838159ms)
+✔ guardar y cargar estado cooperativo: orden en el mismo frame para todos (2.645073ms)
+✔ servidor: espectador en sala llena, coop-signal y botones bloqueados (1761.245225ms)
+✔ validación: solo campos conocidos, sin sesión ni contraseña ni juego (911.204248ms)
+✔ sin copia: meta vacío y bajar da mensaje simple (16.173954ms)
+✔ subir y bajar la copia completa de tu cuenta (72.42145ms)
+✔ aislamiento: otro usuario no ve ni baja tu copia (14.328312ms)
+✔ rechazo por forma o tamaño no pisa la copia anterior (174.693146ms)
+✔ sustituir la copia deja solo la nueva (7.545434ms)
+✔ la app tiene los botones y llama a las rutas de la copia (4.980551ms)
+✔ Cloudflare: misma ruta, validación compartida y troceado propio (2.590371ms)
+E2E servidor local: http://127.0.0.1:45797 (data dir temporal)
+E2E sala 2M7U33 together=true, miembros: e2e_alice + e2e_bob
+E2E LinkClient conectados; control[0]=welcome,peer-joined control[1]=welcome
+E2E dos instancias WASM (deviceId 0/1), linktest.gba cargada, linkUp=1
+E2E core 0: started=16 finished=16 pkts sent=36 recv=20 relayedOut=36
+E2E core 1: started=16 finished=16 pkts sent=20 recv=36 relayedOut=20
+E2E frames=83
+E2E round  0: parent sent 0x1200 child sent 0x5600
+E2E round  1: parent sent 0x1201 child sent 0x5601
+E2E round  2: parent sent 0x1202 child sent 0x5602
+E2E round  3: parent sent 0x1203 child sent 0x5603
+E2E round  4: parent sent 0x1204 child sent 0x5604
+E2E round  5: parent sent 0x1205 child sent 0x5605
+E2E round  6: parent sent 0x1206 child sent 0x5606
+E2E round  7: parent sent 0x1207 child sent 0x5607
+E2E round  8: parent sent 0x1208 child sent 0x5608
+E2E round  9: parent sent 0x1209 child sent 0x5609
+E2E round 10: parent sent 0x120a child sent 0x560a
+E2E round 11: parent sent 0x120b child sent 0x560b
+E2E round 12: parent sent 0x120c child sent 0x560c
+E2E round 13: parent sent 0x120d child sent 0x560d
+E2E round 14: parent sent 0x120e child sent 0x560e
+E2E round 15: parent sent 0x120f child sent 0x560f
+E2E RESULT: PASS - 16/16 rondas en ambas instancias vía servidor local + relé WebSocket (frames=83)
+✔ E2E dos clientes: 16 rondas link por el relé real con la ROM sintética (1926.30987ms)
+GBA CoopLink: sin audio (Este navegador no tiene WebAudio.)
+GBA CoopLink: sin audio (Este navegador no tiene WebAudio.)
+GBA CoopLink: sin audio (sin WebAudio en el test)
+✔ create pasa el deviceId y loadRom/loadSave/reset llegan al core (3.751825ms)
+✔ deviceId 0 para el creador y setLinkUp antes de crear se aplica al crear (0.390867ms)
+✔ sioReceive encola sin tocar el core; el frame drena antes y poll_out después (1.570589ms)
+✔ pausa por owner: solo reanuda cuando todos los owners sueltan (1.882868ms)
+✔ teclado: códigos actuales a bits y render XBGR a canvas 240x160 (3.109331ms)
+✔ guardado: getSave devuelve la SRAM del core y loadSave la restaura (2.136499ms)
+✔ sin audio se sigue jugando y queda registrado el motivo (0.896517ms)
+✔ solo GBA: rechaza .gb y .zip sin .gba con error claro (1.616278ms)
+✔ zip: extrae el primer .gba, stored y deflate (22.894278ms)
+✔ botón Salir por debajo de la fila L/R (1.869358ms)
+✔ ningún otro botón fijo tapa L/R/Start/Select en inmersivo (0.436495ms)
+✔ la copia completa guarda y devuelve la configuración (7.214066ms)
+✔ una copia vieja sin configuración se importa igual (0.664077ms)
+✔ la app recoge y aplica la configuración al exportar e importar (58.912999ms)
+✔ semáforo y prueba conexión (1.260213ms)
+✔ logros, región, partida encaja, copias (0.544027ms)
+✔ sala de 4 es máximo no mínimo: con 3 (o 1) se puede jugar (0.37246ms)
+✔ ajustes 1.1.4 saneados (0.883828ms)
+✔ tamaño en pantalla completa: máximo 240x160 sin deformar (2.999104ms)
+✔ tamaño estirado: toda la pantalla si Yuri eligió estirar (2.604302ms)
+✔ CSS inmersivo ya no anula el tamaño del canvas (1.931681ms)
+✔ JS recalcula al entrar, rotar y asentarse el WebView (4.166588ms)
+✔ mapeo estándar: cruceta, A/B/L/R/Start/Select (3.78122ms)
+✔ sticks actúan como cruceta (0.294913ms)
+✔ eventos de pulsar/soltar sin repeticiones (3.851275ms)
+✔ reasignación capturando el siguiente botón (2.142499ms)
+✔ mapping guardado se recupera y se sanea (0.577888ms)
+✔ perfiles: DualSense, Xbox, EasySMX y genérico (0.350897ms)
+✔ DualSense raw: X es A, Círculo/Cuadrado es B, Options Start, Create Select (2.086574ms)
+✔ Xbox raw y cruceta por eje hat (0.48633ms)
+✔ mapping standard usa el mapeo por defecto en cualquier mando (0.452289ms)
+✔ sesión persistente: token+usuario sobreviven a recargar (localStorage) (2.262509ms)
+✔ migra el token antiguo de sessionStorage a localStorage (0.257366ms)
+✔ migración: servidor tunnl.gg guardado pasa al permanente sin tocar el token (0.450918ms)
+✔ migración: otros túneles efímeros también, y un servidor propio se respeta (0.349135ms)
+✔ resolveServerBase ignora túneles guardados o inyectados (0.394813ms)
+✔ actualización: detecta versión superior contra un doble fiel (53.152657ms)
+✔ actualización: última versión y error de conexión responden siempre (2704.877441ms)
+✔ actualización: el /api/version real responde y no baja de la app (298.561502ms)
+✔ enlace de invitación y lectura del parámetro al arrancar (0.926081ms)
+✔ QR: el enlace de invitación se codifica y se decodifica de vuelta (20.031539ms)
+✔ avance rápido x1/x2/x4: frames extra por tick (0.348453ms)
+✔ rebobinar: anillo de ~15 s, un estado por segundo, hacia atrás (0.395984ms)
+✔ turbo A/B: pulsa y suelta solo mientras se mantiene (0.522925ms)
+✔ pausa automática: no se pelea con otras pausas y solo reanuda la suya (0.230076ms)
+✔ filtro nocturno, carcasa y vibración (0.300071ms)
+✔ tiempo jugado: acumulación y formato simple horas/minutos (0.19983ms)
+✔ biblioteca: guardar, listar por cuenta, usar y borrar (0.886421ms)
+✔ trucos: persistencia por huella, validación y re-añadido tras loadRom (1.316568ms)
+✔ cabecera GBA: reconoce Esmeralda/Rojo Fuego y prepara trucos fiables (0.586952ms)
+✔ nube: decisión descargar/subir/conflicto sin pisar en silencio (0.230506ms)
+✔ nube: subida con base, 409 como conflicto y offline sin perder local (0.669486ms)
+✔ biblioteca sin recomendaciones: ni bloque, ni código, ni referencias (3.438695ms)
+✔ barra inferior con Jugar/Salas/Biblioteca/Configuración y pantallas separadas (0.631929ms)
+✔ herramientas del juego en panel, consola limpia y funciones 1.1.0 presentes (0.72576ms)
+✔ rediseño 1.1.0: grafito y rojo vino, sin azul ni emojis de colores (0.847313ms)
+✔ landing con código: invita, muestra el código y enlaza la APK 1.1.0 (234.856334ms)
+✔ landing sin código: presenta la app y no inventa sala (0.966983ms)
+✔ landing: código raro se descarta (sin inyección HTML) (0.307031ms)
+✔ landing con PWA (Node): enlace a abrir con el código relleno (0.382955ms)
+✔ Node GET /?sala=ABC123 sirve la landing 200 con descarga y PWA rellena (24.924287ms)
+✔ Node GET / sin código sigue siendo la PWA y la API no se rompe (13.652857ms)
+✔ trama link v1: ida y vuelta multiplayer (2.280586ms)
+✔ URL del canal link sin token en la URL (0.35245ms)
+✔ relé link: 100 mensajes binarios en cada sentido con secuencia íntegra (1305.938745ms)
+✔ rechaza WS sin sesión, con token malo, de un tercero y de sala inexistente (12.204432ms)
+✔ peer-left al desconectar y cierre 1009 si el mensaje es demasiado grande (13.413688ms)
+✔ valida credenciales sin aceptar contraseñas cortas (1.545031ms)
+✔ genera códigos de sala de seis caracteres legibles (0.262444ms)
+✔ sin esperar a nadie: siempre juntos ya no bloquea (0.23978ms)
+✔ formatea el tiempo jugado (0.222234ms)
+✔ pantalla completa: escala 240x160 al máximo sin deformar (1.194905ms)
+✔ ojo para ver/ocultar en todos los campos de contraseña (409.959968ms)
+✔ login: motivo claro y tolerancia a mayúsculas/espacios (601.472948ms)
+✔ recuperación: sin código se explica, no se deja tirado (216.606111ms)
+✔ restablecimiento del dueño: sin token no, con token sí y conserva la sala (1166.10565ms)
+✔ dueño: ver salas, generar código sin tocar contraseña y borrar sala repetida (162.962997ms)
+✔ aspecto: tema y acento se guardan; icono nuevo en la app (6.309677ms)
+✔ dueño: migrar cuenta antigua conservando id y sala (527.566818ms)
+✔ defecto exacto: A=A, B=B, L=L1, R=R1 y etiquetas simples (2.157901ms)
+✔ vía nativa: botones crudos pasan por el mapa (A/B/L1/R1) (1.094884ms)
+✔ remapeo escucha la vía nativa y persiste (instalar encima y cuenta) (2.124571ms)
+✔ detección nativa con nombre y remapeo nativo están cableados (3.918326ms)
+✔ sin casilla Turbo en Ajustes: solo el botón Turbo y su velocidad (6.007093ms)
+✔ aviso claro al conectar el mando, web y nativo (2.121366ms)
+✔ Modo Xbox seguro: se presenta como Xbox, etiqueta simple (5.39885ms)
+✔ EasySMX estándar y EasySMX-M15 de Yuri: etiqueta simple Modo Xbox (2.360055ms)
+✔ genérico raw: DirectInput probable; estándar desconocido: no distinguible (0.831489ms)
+✔ tipo Switch y PlayStation por nombre/fabricante (0.414573ms)
+✔ Bluetooth solo si el nombre lo dice; nombre limpio sin vendor/product (0.481313ms)
+✔ botones igual en todos los modos y personalización nunca pisada (3.606978ms)
+✔ cableado: Configuración → Mando, aviso, diagnóstico y vía nativa con fabricante (6.581095ms)
+✔ defecto exacto: A con A, B con B, L1 con L, R1 con R (4.754271ms)
+✔ personalización antigua se recupera y sobrevive a actualizar encima (3.856843ms)
+✔ defecto antiguo guardado no cuenta como personalización (0.555484ms)
+✔ restablecer no resucita el mapa anterior desde la copia (0.632871ms)
+✔ ajustes conservan el registro del mando al sanear (1.020924ms)
+✔ pantalla quieta: mensajes y avisos no hacen scroll (4.139007ms)
+✔ Android: mando consumido, ejes no hacen scroll, X/Y sin traducir (0.957177ms)
+✔ táctiles en automático: mando sintético conectado avisa y desconectado también (7.519345ms)
+✔ táctil: Start -> menú -> A entrar, pulsación limpia cada vez (1.039632ms)
+✔ táctil multitáctil: cruceta + A a la vez y mantener sin repetirse (2.714006ms)
+✔ turbo en pantalla con etiquetas claras, también en pantalla completa (60.479824ms)
+✔ velocidad x2 y x4 de verdad: frames extra por tick (2.422068ms)
+✔ turbo en menú: toque corto entra y al soltar no queda pegado (0.705579ms)
+✔ EasySMX: Start, A, B, cruceta, L/R y Select se leen como acciones (3.711705ms)
+✔ Start+A mantenidos llegan al lockstep (solo y 2 jugadores) sin perderse al ejecutar frames (5.004668ms)
+✔ GamepadManager sondea también por temporizador, no solo rAF (61.629099ms)
+✔ la app muestrea HeldInput y el mando no reactiva Iniciar (4.022812ms)
+✔ SRAM en blanco no pisa la partida guardada (6.003828ms)
+✔ mandos de verdad detectados con nombre simple (5.170096ms)
+✔ mapa por defecto en cada tipo: A, B, L, R llegan (2.804983ms)
+✔ lo que no es mando se ignora siempre (uinput-fpc y demás) (1.193253ms)
+✔ manager: el falso no conecta ni oculta táctiles; el real sí (1.676439ms)
+✔ remapeo funciona con cada tipo de mando sintético (71.493376ms)
+✔ filtro cableado en web, nativo Android e inject (3.88167ms)
+✔ espacio usado real y formato simple, sin 0 B ni cuota falsa (5.381183ms)
+✔ menú solitario: Start abre, cruceta mueve, A entra, B sale (bordes limpios) (14.614782ms)
+✔ menú coop 2 jugadores: Start abre, cruceta mueve, A entra, B sale (bordes limpios) (5.749737ms)
+✔ turbo A: manda la fase del turbo, A no queda sólido ni pegado (0.850258ms)
+✔ táctil + mando a la vez: soltar uno no pega ni apaga el otro (4.060519ms)
+✔ perder el foco limpia y al volver se re-pulsa lo mantenido (4.019227ms)
+✔ estados normalizados y textos que dicen la verdad (1.471631ms)
+✔ puente nativo: pedir permiso, mostrar y ajustes (1.342677ms)
+✔ denegado: no muestra y el estado se refleja (0.202985ms)
+✔ segundo plano opcional: se activa y se lee del puente (0.948024ms)
+✔ sin puente ni API web: unsupported, sin romper (0.238117ms)
+✔ respaldo web en navegador con Notification (0.324908ms)
+✔ Android: permiso, canal, puente y servicio en el manifiesto y el código (1.242196ms)
+✔ interfaz Avisos: sin el mensaje falso y con estado/ajustes/segundo plano (58.758508ms)
+✔ pantalla completa: Turbo y Velocidad arriba del todo, Salir discreto (1.852873ms)
+✔ sin aviso de compañero no conectado sobre el juego (2.211041ms)
+✔ velocidad elegida se guarda y se mantiene al iniciar (2.007495ms)
+✔ pruebas paralela: paquete distinto, nombre Pruebas y solo servidor de pruebas (1.169838ms)
+✔ registro devuelve código; recuperación rota el código e invalida sesiones (1207.052444ms)
+✔ regenerar invalida el anterior; cambio de contraseña con la actual (1019.741956ms)
+✔ nube: subir/bajar por cuenta+sala, conflicto 409, forzada, tercero fuera, límite (386.831527ms)
+✔ migración suave: cuenta antigua sin código ni saves sigue funcionando (162.267382ms)
+✔ sesiones: legada no caduca de golpe, uso renueva, 91 días sin uso caduca (8.505816ms)
+✔ mensajes rápidos: miembro envía, compañero recibe, código libre rechazado, tercero fuera (324.417839ms)
+✔ reiniciar el servidor no invalida sesiones ni la partida en la nube (134.799364ms)
+✔ tope de ruta generoso: la carrera no corta una ruta lenta pero viva (1.303638ms)
+✔ ruta lenta (3 s) gana si las demás están colgadas (5408.132214ms)
+✔ sin conexión solo si fallan todas, con error real por ruta (3236.058998ms)
+✔ la ganadora no se cancela por los fallos de las demás (852.743657ms)
+✔ doble vía en TODO el tráfico: salas y sesión igual que login (4.466529ms)
+✔ el saludo WebSocket no se corta a los 4 s en red lenta (1.825622ms)
+✔ diagnóstico accesible sin sesión y con líneas de ruta (4.471226ms)
+✔ diagnóstico también dentro: Salas y Configuración, con sesión (7.070991ms)
+✔ entrar a la sala no abandona antes que el puente nativo (3.146306ms)
+✔ proxy fuera de Cloudflare listo para Deno Deploy (1.280894ms)
+✔ retraso: ping alto de Render cabe y sin ping no sale el mínimo (1.583498ms)
+✔ retraso adaptable: subirlo no rompe el lockstep (5.733051ms)
+✔ proxy Render: sin Nagle, keep-alive y cierre propagado (0.471478ms)
+✔ cable: vigilante de socket medio abierto y reconexión rápida (0.41941ms)
+✔ entrada de José: fresco de su partida guardada y nadie espera (3.03535ms)
+✔ simulación latencia real 435/306 ms: ningún frame espera (17.049099ms)
+✔ timeouts con latencia alta no expulsan a nadie (1.734686ms)
+✔ foto de mitad de sesión no rellena ceros (espectador/reenvío) (2.671643ms)
+✔ historial de botones cubre una foto lenta (11.089788ms)
+✔ trucos con tope total: el trozo 0 cabe en el relé de 16 KiB (49.920152ms)
+✔ órdenes de estado con margen amplio, velocidad con el de siempre (0.686862ms)
+✔ app: espectador recibe foto y botones, sin partir la sesión (5.616987ms)
+✔ red: ruta inestable, cierre 4000 y backpressure (2.479444ms)
+✔ servidor: presencia real y socket zombi se cierra (0.924478ms)
+✔ cable nativo: respuesta no se pierde al salir del modo (0.280111ms)
+✔ comandos simultáneos se aplican en el mismo orden en todos (2.776501ms)
+✔ huella: veredicto solo con los activos, soltado fuera (0.623367ms)
+✔ soltado ejecuta a 0 aunque tuviera botones guardados (0.254632ms)
+✔ sampleAhead muestrea bits por frame (turbo no va por lotes) (0.737347ms)
+✔ A corta durante una espera entra en el siguiente frame muestreado (0.622936ms)
+✔ rodajas compensan el exceso de ciclos de runLoop (0.880542ms)
+✔ app: espectador nace, parar cancela, rescate al nacer (3.826959ms)
+✔ nativo: soltado no bloquea el cable y busy capturado da IRQ (0.366381ms)
+✔ revisión 20261229: expand fuerza cero del entrante y purga huellas viejas (1.541095ms)
+✔ revisión 20261229: diagnóstico nombra A/B mantenidos con Turbo (0.552289ms)
+✔ revisión 20261229: nativo mantenido se repulsa tras blur/foco (0.823848ms)
+✔ revisión 20261229: abort abandonado solo mismo intento y máscara expandida (0.950057ms)
+✔ revisión 20261229: banners fijos y build sin clave nueva (0.360751ms)
+✔ paquete duplicado RTC+WS se procesa una sola vez (7.226564ms)
+✔ resincronizar borra botones futuros: nace igual en todos los móviles (3.377293ms)
+✔ ack link solo si se pidió (límite de mensajes en salas de 4) (0.699671ms)
+✔ cableado app: desempate Iniciar, RTC por sala, drop anunciado, voz sin glare (4.875202ms)
+✔ servidor: espectador solo-lectura también en mensajes de texto (2.15095ms)
+✔ auditoría UI: partida por juego, sala y captura de remapeo (3.695481ms)
+✔ captura de remapeo con timeout y soltar mantenidos (24.40674ms)
+✔ zip con tamaños imposibles se rechaza claro (2.272364ms)
+✔ auditoría coop: sello, espectador, remitente sellado, límites (36.728107ms)
+✔ las dos rutas conocidas y un servidor personalizado se respeta (2.645844ms)
+✔ chooseServerBase: carrera en paralelo, gana la primera que responde (6488.174464ms)
+✔ checkForUpdate cae a la alternativa y descarga por ella (903.255628ms)
+✔ LinkClient: carrera WebSocket en paralelo, gana la primera que abre (1855.066759ms)
+✔ la app elige ruta sola y el diagnóstico dice cuál usa (3.952747ms)
+✔ el puente nativo llama a la ruta que pidió la web (0.920352ms)
+✔ el Worker alternativo reenvía al principal por service binding (0.59885ms)
+✔ el proxy pages.dev reenvía al principal (otro dominio) (0.287261ms)
+✔ ping anti-sueño a Render cada 10 minutos desde el Worker (0.981023ms)
+✔ wasm: guardar estado, avanzar y cargar vuelve al punto guardado (317.292276ms)
+✔ wasm: cargar un estado no pisa la partida normal (.sav) (31.475147ms)
+✔ huecos: 5 separados, con fecha y miniatura, y borrar uno no toca los demás (1.80445ms)
+✔ huecos: otro juego, otra sala u otra cuenta no se mezclan (0.589876ms)
+✔ solo el 401 real cierra la sesión; la red nunca (1.317099ms)
+✔ reintento con espera creciente y tope (0.245789ms)
+✔ aviso en simple, como se pidió (0.286821ms)
+✔ loadMe reintenta solo y no limpia la sesión sin conexión (3.246416ms)
+✔ respaldo nativo de la sesión en Android (3.911976ms)
+✔ el puente nativo marca red sin detalle técnico (2.800045ms)
+✔ ajustes por defecto y saneado de valores raros (2.946426ms)
+✔ los ajustes se guardan y se recuperan al cerrar (0.916967ms)
+✔ migra el modo de controles antiguo (0.250256ms)
+✔ ajustes 1.1.0: velocidad, turbo, carcasa, noche, háptica, pausa y rebobinar (0.364468ms)
+✔ solitario: retraso 0, botón en el frame actual y cero red (2.071161ms)
+✔ una sola vía por mensaje y redundancia contenida (0.58613ms)
+✔ al entrar José: ack aplicado solo tras commit y barrera, cable reaplicado tras loadState (1.775006ms)
+✔ táctil directo: cada botón llega a HeldInput sin pasar por teclado (4.076113ms)
+✔ respaldo touchstart/end y deduplicación con Pointer Events (3.180257ms)
+✔ dedo perdido no deja el botón muerto ni pegado (1.174274ms)
+✔ auto-ocultar: con mando se ocultan, sin mando vuelven siempre (3.363012ms)
+✔ modo mover no secuestra los botones para siempre (2.323029ms)
+✔ turbo manteniendo A (gamepad): pulsa y suelta solo, sin quedarse sólido (2.251172ms)
+✔ turbo manteniendo A (native): pulsa y suelta solo, sin quedarse sólido (0.420942ms)
+✔ turbo manteniendo A (touch): pulsa y suelta solo, sin quedarse sólido (1.319963ms)
+✔ turbo manteniendo A (keyboard): pulsa y suelta solo, sin quedarse sólido (0.301373ms)
+✔ turbo manteniendo B también va, y A+B a la vez no se pisan (1.722838ms)
+✔ velocidad del turbo elegida: 5, 10 y 15 por segundo de verdad (1.224289ms)
+✔ turbo con velocidad x2/x4 del juego: sigue pulsando, no sólido (2.325183ms)
+✔ toque corto en menú con turbo: entra (empieza pulsado) y no queda pegado (0.334031ms)
+✔ sin turbo, A mantenido es sólido como siempre (no se rompe lo demás) (0.256795ms)
+✔ cooperativo: los bits con turbo viajan en la sesión lockstep (1.170798ms)
+✔ app.js: muestreo con turbo, guarda anti-doble-vía y estado claro (3.13582ms)
+✔ al crear sala entra directo y avisa «Sala creada» con el código (1.251741ms)
+✔ al unirse con código entra directo y avisa (0.285819ms)
+✔ banner con código grande y botón compartir/copiar (0.367622ms)
+✔ pantalla completa y borrar/editar sala están en la interfaz (0.258919ms)
+✔ barra inferior por apartados: Jugar, Salas, Biblioteca, Configuración (0.514934ms)
+✔ estados guardados en la vista de consola, con confirmación y aviso link (0.540993ms)
+✔ pipeline de botones escala con la velocidad (1.188916ms)
+✔ velocidad real en solitario: x1/x2/x4 aceleran de verdad (13.735611ms)
+✔ velocidad real en cooperativo con latencia: x1/x2/x4 aceleran de verdad (88.483997ms)
+✔ app.js: a x2/x4 frames silenciosos, pintar una vez y muestreo adelantado (9.881603ms)
+✔ x1 es la velocidad real de GBA: 59,7275 fps medidos (59.677688ms)
+✔ x2 y x4 son exactamente el doble y el cuádruple (1.047013ms)
+✔ una sola verdad: nada de velocidad escondida en ajustes (3.39507ms)
+✔ revisión completa: pausa coop, trucos, nube y migración (1.8904ms)
+✔ revisión completa: remapeo no se cuela y mando genérico nativo (5.081793ms)
+✔ versión actual 1.1.6 (1.112892ms)
+✔ avisa si el servidor anuncia una versión superior (0.672851ms)
+✔ no avisa con la misma o una inferior (0.424828ms)
+✔ comparación semver (0.180341ms)
+✔ misma versión con sello más nuevo también avisa (republicaciones) (0.363576ms)
+audio sample rate: 32768 Hz
+core 0: driver started=16 finished=16 pkts sent=36 recv=20
+core 1: driver started=16 finished=16 pkts sent=20 recv=36
+frames=83 packets carried=56 (1120 bytes on the wire)
+audio read: 4096 stereo samples
+save size: 0 bytes
+RESULT: PASS - both WASM instances completed 16 multiplayer rounds
+✔ wasm: dos instancias completan 16 rondas SIO multiplayer (277.358334ms)
+✔ wasm: cuatro instancias completan 16 rondas SIO multiplayer (315.452954ms)
+save roundtrip: 32768 bytes OK
+✔ wasm: guardado SRAM ida y vuelta (cl_load_save/cl_copy_save) (13.963965ms)
+ℹ tests 817
+ℹ suites 0
+ℹ pass 817
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 100300.076989
+-- dist/ sintético borrado --
+-- apk-data.mjs sintético borrado --
+RESULTADO: suite completa reproducida sin red: tests 817 / pass 817 / fail 0 / skipped 0
