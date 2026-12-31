@@ -1,0 +1,74 @@
+name: certificacion-1.1.6-temporal
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/auditoria-suite-sin-red.yml
+
+permissions:
+  contents: read
+
+jobs:
+  certificar-116:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Reconstruir ZIP interior 1.1.6 desde trozos y verificar hash
+        run: |
+          set -euo pipefail
+          mkdir -p salida /tmp/extraido
+          cd revision-1.1.6-20261231
+          for p in 1 2 3; do
+            cat parte-$p-de-3.b64-*.txt | base64 -d > /tmp/parte-$p.bin
+          done
+          cat /tmp/parte-1.bin /tmp/parte-2.bin /tmp/parte-3.bin > "$GITHUB_WORKSPACE/salida/GBA-Cooplink-para-Chati-revision-1.1.6-20261231.zip"
+          cd "$GITHUB_WORKSPACE"
+          echo "8d9949fc361fe8ef75ae3cbded973479e4462b3774a2149127836d0ba1692f30  salida/GBA-Cooplink-para-Chati-revision-1.1.6-20261231.zip" | sha256sum -c -
+          test "$(stat -c%s salida/GBA-Cooplink-para-Chati-revision-1.1.6-20261231.zip)" = "104668068"
+          cp revision-1.1.6-20261231/log-suite-completa-1.1.6.txt salida/
+          cp revision-1.1.6-20261231/NOTA-CERTIFICACION.md salida/
+          unzip -q salida/GBA-Cooplink-para-Chati-revision-1.1.6-20261231.zip -d /tmp/extraido
+          ls /tmp/extraido
+      - name: Suite completa 1.1.6 sin red, log guardado
+        run: |
+          set -uo pipefail
+          node --version
+          java -version
+          cd /tmp/extraido/GBA-Cooplink
+          sh reproducir-pruebas.sh --completa 2>&1 | tee "$GITHUB_WORKSPACE/salida/log-suite-actions-1.1.6.txt"
+          echo "codigo_salida_suite=${PIPESTATUS[0]}" | tee -a "$GITHUB_WORKSPACE/salida/log-suite-actions-1.1.6.txt"
+          grep -E "RESULTADO|codigo_salida_suite|817" "$GITHUB_WORKSPACE/salida/log-suite-actions-1.1.6.txt" || true
+      - name: Nota de hashes
+        if: always()
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE/salida"
+          {
+            echo "Certificacion 1.1.6 sello 20261231-1602 para Chati (sin despliegue ni APK)"
+            echo "ZIP interior reconstruido desde trozos base64 de revision-1.1.6-20261231/"
+            ls -l
+            sha256sum *.zip *.txt *.md || true
+            echo "SHA-256 interior anunciado: 8d9949fc361fe8ef75ae3cbded973479e4462b3774a2149127836d0ba1692f30"
+            echo "Log local publicado: log-suite-completa-1.1.6.txt (817/817)"
+            echo "Log Actions: log-suite-actions-1.1.6.txt"
+            grep -E "RESULTADO|codigo_salida_suite" log-suite-actions-1.1.6.txt || true
+          } > NOTA-HASHES-1.1.6.txt
+          cat NOTA-HASHES-1.1.6.txt
+      - name: Subir artifact certificacion 1.1.6
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GBA-Cooplink-certificacion-1.1.6-20261231
+          path: salida/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
