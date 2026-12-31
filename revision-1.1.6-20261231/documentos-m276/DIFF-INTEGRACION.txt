@@ -1,0 +1,164 @@
+diff build.sh (antes -> integrado)
+--- /tmp/build.sh.orig	2026-12-31 18:30:13.973238996 +0000
++++ android/build.sh	2026-12-31 18:31:21.957885240 +0000
+@@ -34,16 +34,19 @@
+   exit 1
+ fi
+ if [ "$PRUEBAS" = "1" ]; then
++  MODE="pruebas"
+   VERSION_CODE=10106
+   VERSION_NAME="1.1.5-pruebas"
+   APK_OUT="$DIST_DIR/GBA-Cooplink-pruebas.apk"
+ elif [ "$BETA" = "1" ]; then
++  MODE="beta"
+   VERSION_CODE=10155
+   VERSION_NAME="1.1.6-beta"
+   APK_OUT="$DIST_DIR/GBA-Cooplink-beta.apk"
+ else
+-  VERSION_CODE=10105
+-  VERSION_NAME="1.1.5"
++  MODE="normal"
++  VERSION_CODE=10106
++  VERSION_NAME="1.1.6"
+   APK_OUT="$DIST_DIR/GBA-Cooplink-debug.apk"
+ fi
+ 
+@@ -107,7 +110,7 @@
+ html = html.replace('<h1>GBA CoopLink</h1>', '<h1>GBA CoopLink Beta</h1>')
+ index.write_text(html)
+ version = www / 'version.mjs'
+-v = version.read_text().replace("'1.1.5'", "'1.1.6-beta'").replace('10105', '10155')
++v = version.read_text().replace("'1.1.6'", "'1.1.6-beta'").replace('10106', '10155')
+ version.write_text(v)
+ manifest = www / 'manifest.webmanifest'
+ manifest.write_text(manifest.read_text().replace('"GBA CoopLink"', '"GBA CoopLink Beta"'))
+@@ -147,7 +150,7 @@
+ html = html.replace('<h1>GBA CoopLink</h1>', '<h1>GBA CoopLink Pruebas</h1>')
+ index.write_text(html)
+ version = www / 'version.mjs'
+-v = version.read_text().replace("'1.1.5'", "'1.1.5-pruebas'").replace('10105', '10106')
++v = version.read_text().replace("'1.1.6'", "'1.1.5-pruebas'")  # code stays 10106 in pruebas assets
+ v = re.sub(r"BUILD_STAMP = '[^']*'", "BUILD_STAMP = '" + stamp + "'", v)
+ version.write_text(v)
+ sw = www / 'sw.js'
+@@ -157,6 +160,25 @@
+ PYEOF
+ fi
+ 
++# Guardia de metadatos (Chati m276-m278): tras preparar WORK_MANIFEST y
++# los assets de cada variante, antes de aapt2. Valida versionName/code que
++# recibira aapt2, el package REAL del manifiesto de trabajo y el
++# BUILD_STAMP esperado de la variante en los assets. Si falla, set -e
++# detiene el build aqui y aapt2 no se ejecuta.
++if [ "$PRUEBAS" = "1" ]; then
++  EXPECTED_STAMP="$PRUEBAS_STAMP"
++else
++  EXPECTED_STAMP="$(sed -n "s/.*BUILD_STAMP = '\\([^']*\\)'.*/\\1/p" "$PUBLIC_DIR/version.mjs")"
++fi
++python3 "$ANDROID_DIR/tools/check_build_metadata.py" \
++  --mode "$MODE" \
++  --manifest "$WORK_MANIFEST" \
++  --version-file "$PUBLIC_DIR/version.mjs" \
++  --assets-version-file "$BUILD_DIR/assets/www/version.mjs" \
++  --expected-stamp "$EXPECTED_STAMP" \
++  --version-code "$VERSION_CODE" \
++  --version-name "$VERSION_NAME"
++
+ echo "== Recursos + manifiesto (aapt2) =="
+ "$BUILD_TOOLS/aapt2" compile --dir "$BUILD_DIR/res-src" -o "$BUILD_DIR/res.zip"
+ "$BUILD_TOOLS/aapt2" link \
+
+diff check_build_metadata.py
+--- /tmp/guard.orig	2026-12-31 18:30:13.976956684 +0000
++++ android/tools/check_build_metadata.py	2026-12-31 18:31:03.030623576 +0000
+@@ -1,17 +1,21 @@
+ #!/usr/bin/env python3
+-"""Guardia propuesta (Chati m272/m273, NO integrada en build.sh todavia).
++"""Guardia de metadatos llamada desde android/build.sh (Chati m276-m278).
+ 
+ Comprueba, para el modo pedido, que versionName/versionCode coinciden con
+ public/version.mjs (con la transformacion de cada variante) y que el
+-package REAL leido del manifiesto de trabajo (WORK_MANIFEST) es el esperado
+-para ese modo. Nunca imprime un package fijo: imprime el leido del manifiesto
+-y aborta (exit != 0) ante cualquier diferencia, para que set -e detenga
+-el build.
++package REAL leido del manifiesto de trabajo (WORK_MANIFEST, ya transformado
++por variante) es el esperado para ese modo; nunca se imprime un package fijo,
++se imprime el leido del manifiesto. Tambien valida que el version.mjs ya
++copiado/transformado en los assets lleva nombre/codigo de la variante y el
++BUILD_STAMP esperado de esa variante (normal/beta: sello base; pruebas: su
++sello historico). Aborta (exit != 0) ante cualquier diferencia, para que
++set -e detenga el build antes de aapt2.
+ 
+ Uso:
+   check_build_metadata.py --mode normal|beta|pruebas \
+       --manifest <WORK_MANIFEST> --version-file <public/version.mjs> \
+-      --version-code <n> --version-name <s>
++      --assets-version-file <assets/www/version.mjs> \
++      --expected-stamp <sello> --version-code <n> --version-name <s>
+ """
+ import argparse
+ import pathlib
+@@ -35,19 +39,35 @@
+     return "1.1.5-pruebas", base_code
+ 
+ 
++
++def parse_version_file(path, label):
++    text = pathlib.Path(path).read_text()
++    fields = {}
++    for key, pattern in (
++        ("name", r"APP_VERSION = '([^']+)'"),
++        ("code", r"APP_VERSION_CODE = (\d+)"),
++        ("stamp", r"BUILD_STAMP = '([^']+)'"),
++    ):
++        match = re.search(pattern, text)
++        if not match:
++            sys.exit(f"ERROR metadatos: {label} no declara {key}")
++        fields[key] = match.group(1)
++    return fields
++
+ def main():
+     ap = argparse.ArgumentParser()
+     ap.add_argument("--mode", required=True, choices=sorted(EXPECTED_PACKAGE))
+     ap.add_argument("--manifest", required=True)
+     ap.add_argument("--version-file", required=True)
++    ap.add_argument("--assets-version-file", required=True)
++    ap.add_argument("--expected-stamp", required=True)
+     ap.add_argument("--version-code", required=True)
+     ap.add_argument("--version-name", required=True)
+     args = ap.parse_args()
+ 
+-    version_text = pathlib.Path(args.version_file).read_text()
+-    base_name = re.search(r"APP_VERSION = '([^']+)'", version_text).group(1)
+-    base_code = re.search(r"APP_VERSION_CODE = (\d+)", version_text).group(1)
+-    stamp = re.search(r"BUILD_STAMP = '([^']+)'", version_text).group(1)
++    base = parse_version_file(args.version_file, "version.mjs base")
++    assets = parse_version_file(args.assets_version_file, "version.mjs de assets")
++    base_name, base_code = base["name"], base["code"]
+ 
+     manifest_text = pathlib.Path(args.manifest).read_text()
+     match = re.search(r'<manifest[^>]*\bpackage="([^"]+)"', manifest_text)
+@@ -64,11 +84,21 @@
+         errors.append(f"versionCode {args.version_code} != esperado {want_code}")
+     if real_package != want_package:
+         errors.append(f"package real {real_package} != esperado {want_package}")
++    if assets["name"] != want_name:
++        errors.append(
++            f"assets versionName {assets['name']} != esperado {want_name}")
++    if assets["code"] != want_code:
++        errors.append(
++            f"assets versionCode {assets['code']} != esperado {want_code}")
++    if assets["stamp"] != args.expected_stamp:
++        errors.append(
++            f"BUILD_STAMP assets {assets['stamp']} != esperado "
++            f"{args.expected_stamp}")
+     if errors:
+         sys.exit("ERROR metadatos (" + args.mode + "): " + "; ".join(errors))
+     print(
+         f"Metadatos OK ({args.mode}): {args.version_name} code "
+-        f"{args.version_code} sello {stamp} paquete {real_package}"
++        f"{args.version_code} sello {assets['stamp']} paquete {real_package}"
+     )
+ 
+ 

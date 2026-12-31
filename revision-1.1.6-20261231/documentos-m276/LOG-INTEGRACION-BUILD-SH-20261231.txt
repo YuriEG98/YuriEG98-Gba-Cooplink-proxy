@@ -1,0 +1,71 @@
+Integracion build.sh + guardia (Chati m276-m278) 2026-12-31
+bash -n android/build.sh: OK
+ERROR metadatos (normal): versionName 9.9.9 != esperado 1.1.6; assets versionName 9.9.9 != esperado 1.1.6
+ERROR metadatos (normal): versionCode 99999 != esperado 10106; assets versionCode 99999 != esperado 10106
+ERROR metadatos (normal): package real com.ejemplo.otro != esperado com.yuri.gbacooplink
+ERROR metadatos (normal): package real com.yuri.gbacooplink.beta != esperado com.yuri.gbacooplink
+ERROR metadatos (normal): BUILD_STAMP assets 19990101-0000 != esperado 20261231-1602
+ERROR metadatos (beta): versionName 9.9.9 != esperado 1.1.6-beta; assets versionName 9.9.9 != esperado 1.1.6-beta
+ERROR metadatos (beta): versionCode 99999 != esperado 10155; assets versionCode 99999 != esperado 10155
+ERROR metadatos (beta): package real com.ejemplo.otro != esperado com.yuri.gbacooplink.beta
+ERROR metadatos (beta): package real com.yuri.gbacooplink != esperado com.yuri.gbacooplink.beta
+ERROR metadatos (beta): BUILD_STAMP assets 19990101-0000 != esperado 20261231-1602
+ERROR metadatos (beta): assets versionName 1.1.6 != esperado 1.1.6-beta; assets versionCode 10106 != esperado 10155
+ERROR metadatos (pruebas): versionName 9.9.9 != esperado 1.1.5-pruebas; assets versionName 9.9.9 != esperado 1.1.5-pruebas
+ERROR metadatos (pruebas): versionCode 99999 != esperado 10106; assets versionCode 99999 != esperado 10106
+ERROR metadatos (pruebas): package real com.ejemplo.otro != esperado com.yuri.gbacooplink.pruebas
+ERROR metadatos (pruebas): package real com.yuri.gbacooplink != esperado com.yuri.gbacooplink.pruebas
+ERROR metadatos (pruebas): BUILD_STAMP assets 19990101-0000 != esperado 20261231-1413
+ERROR metadatos (pruebas): assets versionName 1.1.6 != esperado 1.1.5-pruebas
+✔ guardia normal: metadatos correctos pasan e imprimen el package real (118.080578ms)
+✔ guardia normal: versionName incorrecto falla (107.619172ms)
+✔ guardia normal: versionCode incorrecto falla (173.73243ms)
+✔ guardia normal: package incorrecto en el manifiesto falla (135.698127ms)
+✔ guardia normal: package de otro modo falla (163.633738ms)
+✔ guardia normal: BUILD_STAMP de assets incorrecto falla (96.731265ms)
+✔ guardia normal: version de assets sin transformar falla (107.77102ms)
+✔ guardia beta: metadatos correctos pasan e imprimen el package real (126.595141ms)
+✔ guardia beta: versionName incorrecto falla (175.808136ms)
+✔ guardia beta: versionCode incorrecto falla (109.110541ms)
+✔ guardia beta: package incorrecto en el manifiesto falla (107.77774ms)
+✔ guardia beta: package de otro modo falla (88.541059ms)
+✔ guardia beta: BUILD_STAMP de assets incorrecto falla (51.299458ms)
+✔ guardia beta: version de assets sin transformar falla (81.069482ms)
+✔ guardia pruebas: metadatos correctos pasan e imprimen el package real (98.582475ms)
+✔ guardia pruebas: versionName incorrecto falla (90.995324ms)
+✔ guardia pruebas: versionCode incorrecto falla (81.605867ms)
+✔ guardia pruebas: package incorrecto en el manifiesto falla (92.236397ms)
+✔ guardia pruebas: package de otro modo falla (53.807963ms)
+✔ guardia pruebas: BUILD_STAMP de assets incorrecto falla (84.774965ms)
+✔ guardia pruebas: version de assets sin transformar falla (82.043314ms)
+✔ integracion normal: guardia pasa con argumentos reales y llega a aapt2 (587.693692ms)
+✔ integracion normal: package real incorrecto aborta antes de aapt2 (532.75449ms)
+✔ integracion beta: guardia pasa con argumentos reales y llega a aapt2 (464.776262ms)
+✔ integracion beta: package real incorrecto aborta antes de aapt2 (327.732404ms)
+✔ integracion pruebas: guardia pasa con argumentos reales y llega a aapt2 (366.452857ms)
+✔ integracion pruebas: package real incorrecto aborta antes de aapt2 (229.28971ms)
+✔ beta clásica: menú en lista, ventanita en el juego y ajustes por apartados (2.17788ms)
+✔ build beta: paquete distinto, nombre Beta y versión 1.1.6-beta (0.335454ms)
+✔ estable sin cabecera nativa y pantalla completa permanente (3.165933ms)
+✔ 1.1.2: notificación de actualización una vez por versión y revisión periódica (3.784932ms)
+✔ beta clásica bien visible: menú en lista y abre en Cargar juego (0.55953ms)
+✔ landing con código: invita, muestra el código y enlaza la APK 1.1.0 (343.965816ms)
+✔ landing sin código: presenta la app y no inventa sala (2.006863ms)
+✔ landing: código raro se descarta (sin inyección HTML) (0.447672ms)
+✔ landing con PWA (Node): enlace a abrir con el código relleno (0.598428ms)
+✔ Node GET /?sala=ABC123 sirve la landing 200 con descarga y PWA rellena (17.213062ms)
+✔ Node GET / sin código sigue siendo la PWA y la API no se rompe (87.361789ms)
+✔ versión actual 1.1.6 (1.203257ms)
+✔ avisa si el servidor anuncia una versión superior (0.328783ms)
+✔ no avisa con la misma o una inferior (0.202755ms)
+✔ comparación semver (0.142073ms)
+✔ misma versión con sello más nuevo también avisa (republicaciones) (0.196505ms)
+ℹ tests 43
+ℹ suites 0
+ℹ pass 43
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2816.009668
+exit=0
