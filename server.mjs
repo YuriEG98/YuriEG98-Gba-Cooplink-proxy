@@ -6,7 +6,7 @@ import https from "node:https";
 import net from "node:net";
 import tls from "node:tls";
 
-const PRIMARY = new URL(process.env.PRIMARY || "https://gba-cooplink.yuriesgil98.workers.dev");
+const PRIMARY = new URL(process.env.PRIMARY || "https://gba-cooplink.yurieg98.workers.dev");
 const PORT = process.env.PORT || 10000;
 // Solo para desarrollo/pruebas en local se admite un principal http en
 // localhost; cualquier otro principal va siempre por HTTPS/TLS aunque
