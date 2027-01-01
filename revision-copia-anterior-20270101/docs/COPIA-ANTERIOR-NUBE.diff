@@ -1,9 +1,23 @@
 --- a/public/cloud-backup.mjs
 +++ b/public/cloud-backup.mjs
-@@ -134,6 +134,13 @@
+@@ -134,6 +134,27 @@
    };
  }
  
++// Huella SHA-256 (hex) del texto exacto guardado de una copia.
++// Se persiste junto a la copia y se verifica al publicar y al leer
++// (revisión ChatGPT 2027-01-01): si el guardado se corrompe o se
++// corta, la huella no cuadra y esa copia no se entrega como buena.
++export async function cloudBackupDigest(text) {
++  const bytes = new TextEncoder().encode(String(text));
++  const hash = await crypto.subtle.digest('SHA-256', bytes);
++  return [...new Uint8Array(hash)]
++    .map((byte) => byte.toString(16).padStart(2, '0')).join('');
++}
++export function isCloudBackupDigest(value) {
++  return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
++}
++
 +// Hueco pedido por el cliente: solo «previous» es la anterior;
 +// cualquier otra cosa es la actual (compatibilidad con clientes
 +// anteriores a guardar actual+anterior, 2027-01-01).
@@ -87,7 +101,14 @@
          </div>
 --- a/server.mjs
 +++ b/server.mjs
-@@ -7,7 +7,7 @@
+@@ -1,13 +1,13 @@
+ import { createServer as createHttpServer } from 'node:http';
+ import { createServer as createHttpsServer } from 'node:https';
+ import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
+-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
++import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+ import { extname, join, normalize, resolve, sep } from 'node:path';
+ import { fileURLToPath } from 'node:url';
  import { makeRoomCode, normalizeUsername, validateCredentials } from './public/logic.mjs';
  import { renderInviteLanding, sanitizeInviteCode } from './public/landing.mjs';
  import {
@@ -96,7 +117,7 @@
  } from './public/cloud-backup.mjs';
  
  const ROOT = fileURLToPath(new URL('.', import.meta.url));
-@@ -141,21 +141,42 @@
+@@ -141,21 +141,92 @@
    const digest = createHash('sha256').update(String(userId)).digest('hex');
    return join(BACKUPS_DIR, `${digest}.json`);
  }
@@ -106,6 +127,24 @@
 +// una anterior. El archivo guarda las dos juntas y se sustituye de
 +// forma atómica, así nunca queda una sin la otra a medias. Los
 +// archivos antiguos (una sola copia suelta) se leen como actual.
++function backupEntryDigest(backup) {
++  return createHash('sha256').update(JSON.stringify(backup)).digest('hex');
++}
++// Una entrada guardada: { backup, size, digest } verificada, o
++// { backup: null, corrupt: true } si su huella persistida no cuadra
++// (revisión ChatGPT 2027-01-01). Las entradas antiguas sin huella
++// (formatos v1/v2) se aceptan y ganan huella al rotar a anterior.
++function cloudBackupEntry(raw) {
++  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
++  const wrapped = raw.backup && typeof raw.backup === 'object' && !Array.isArray(raw.backup);
++  const backup = wrapped ? raw.backup : raw;
++  const size = Buffer.byteLength(JSON.stringify(backup));
++  const digest = backupEntryDigest(backup);
++  if (wrapped && raw.digest && raw.digest !== digest) {
++    return { backup: null, corrupt: true, size: raw.size ?? size, digest: raw.digest };
++  }
++  return { backup, size, digest };
++}
 +function loadCloudBackups(userId) {
    try {
      const text = readFileSync(backupFilePath(userId), 'utf8');
@@ -114,14 +153,13 @@
 -    return { backup, size: Buffer.byteLength(text) };
 +    const parsed = JSON.parse(text);
 +    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-+    const entry = (backup) => (backup && typeof backup === 'object' && !Array.isArray(backup)
-+      ? { backup, size: Buffer.byteLength(JSON.stringify(backup)) } : null);
-+    if (parsed.format === 'gba-cooplink-backups-v2') {
-+      const current = entry(parsed.current);
++    if (parsed.format === 'gba-cooplink-backups-v3'
++        || parsed.format === 'gba-cooplink-backups-v2') {
++      const current = cloudBackupEntry(parsed.current);
 +      if (!current) return null;
-+      return { current, previous: entry(parsed.previous) };
++      return { current, previous: cloudBackupEntry(parsed.previous) };
 +    }
-+    const current = entry(parsed);
++    const current = cloudBackupEntry(parsed);
 +    return current ? { current, previous: null } : null;
    } catch { return null; }
  }
@@ -131,21 +169,57 @@
  function storeCloudBackup(userId, backup) {
 -  const text = JSON.stringify(backup);
 +  const existing = loadCloudBackups(userId);
-+  const previous = existing?.current || null;
++  // Si la actual está corrupta no rota a anterior (pisaría la buena):
++  // se conserva la anterior que hubiera y solo se sustituye la actual.
++  const previous = existing?.current && !existing.current.corrupt
++    ? existing.current
++    : (existing?.previous && !existing.previous.corrupt ? existing.previous : null);
++  const current = {
++    backup,
++    size: Buffer.byteLength(JSON.stringify(backup)),
++    digest: backupEntryDigest(backup),
++  };
 +  const text = JSON.stringify({
-+    format: 'gba-cooplink-backups-v2', current: backup,
-+    previous: previous?.backup || null,
++    format: 'gba-cooplink-backups-v3',
++    current,
++    previous: previous
++      ? { backup: previous.backup, size: previous.size, digest: previous.digest }
++      : null,
 +  });
    const path = backupFilePath(userId);
-   const temp = `${path}.tmp`;
-   writeFileSync(temp, text);
-   renameSync(temp, path); // atómico: nunca queda media copia
+-  const temp = `${path}.tmp`;
+-  writeFileSync(temp, text);
+-  renameSync(temp, path); // atómico: nunca queda media copia
 -  return Buffer.byteLength(text);
-+  return { size: Buffer.byteLength(JSON.stringify(backup)), previous };
++  // Temporal único por subida: dos PUT simultáneos nunca comparten
++  // temporal (antes era siempre `${path}.tmp`).
++  const temp = `${path}.${process.pid}.${randomUUID()}.tmp`;
++  try {
++    writeFileSync(temp, text, { flag: 'wx' });
++    const fd = openSync(temp, 'r');
++    try { fsyncSync(fd); } finally { closeSync(fd); }
++    // Verificación antes de publicar: se relee el temporal y las
++    // huellas de actual y anterior deben cuadrar; si no, no se
++    // renombra y lo guardado de antes queda intacto.
++    const check = JSON.parse(readFileSync(temp, 'utf8'));
++    for (const entry of [check.current, check.previous]) {
++      if (entry && backupEntryDigest(entry.backup) !== entry.digest) {
++        throw new Error('La copia escrita no verifica su huella.');
++      }
++    }
++    renameSync(temp, path); // atómico: nunca queda media copia
++    try {
++      const dirFd = openSync(BACKUPS_DIR, 'r');
++      try { fsyncSync(dirFd); } finally { closeSync(dirFd); }
++    } catch { /* fsync de directorio no disponible: el renombrado ya vale */ }
++  } finally {
++    try { unlinkSync(temp); } catch { /* ya renombrado o nunca creado */ }
++  }
++  return { size: current.size, previous };
  }
  const persistedSaveSigs = new Map();
  const persistedSavePaths = new Map(); // clave -> ruta que escribimos nosotros
-@@ -1295,29 +1316,41 @@
+@@ -1295,29 +1366,58 @@
    // Copia completa en la nube de TU cuenta: solo la tuya, nunca la
    // de otro (el archivo va por tu id y la ruta exige tu sesión).
    if (pathname === '/api/me/backup' && req.method === 'GET') {
@@ -155,12 +229,21 @@
 +      const all = loadCloudBackups(user.id);
        return sendJson(res, 200, {
 -        backup: loaded ? cloudBackupMeta(loaded.backup, loaded.size) : null,
-+        backup: all ? cloudBackupMeta(all.current.backup, all.current.size) : null,
-+        previous: all?.previous
++        backup: all?.current && !all.current.corrupt
++          ? cloudBackupMeta(all.current.backup, all.current.size) : null,
++        previous: all?.previous && !all.previous.corrupt
 +          ? cloudBackupMeta(all.previous.backup, all.previous.size) : null,
++      });
++    }
++    const loaded = loadCloudBackup(user.id, slot);
++    if (loaded?.corrupt) {
++      return sendJson(res, 500, {
++        error: slot === 'previous'
++          ? 'Tu copia anterior de la nube está dañada y no se ha aplicado nada.'
++          : 'Tu copia completa de la nube está dañada y no se ha aplicado nada. Si tienes copia anterior, prueba a bajar esa.',
++        code: 'BACKUP_CORRUPT',
        });
      }
-+    const loaded = loadCloudBackup(user.id, slot);
      if (!loaded) {
        return sendJson(res, 404, {
 -        error: 'Todavía no tienes ninguna copia completa guardada en la nube.',
@@ -183,7 +266,15 @@
      backup.updatedAt = Date.now();
 -    const size = storeCloudBackup(user.id, backup);
 -    return sendJson(res, 200, { ok: true, backup: cloudBackupMeta(backup, size) });
-+    const stored = storeCloudBackup(user.id, backup);
++    let stored;
++    try {
++      stored = storeCloudBackup(user.id, backup);
++    } catch {
++      return sendJson(res, 500, {
++        error: 'No se ha podido guardar tu copia completa. La que tenías sigue intacta.',
++        code: 'BACKUP_STORE_FAILED',
++      });
++    }
 +    return sendJson(res, 200, {
 +      ok: true,
 +      backup: cloudBackupMeta(backup, stored.size),
@@ -195,16 +286,25 @@
      // Cada informe crea un registro: cuentan todos, 10 por 10 min y
 --- a/cloudflare/src/index.js
 +++ b/cloudflare/src/index.js
-@@ -35,7 +35,7 @@
+@@ -35,7 +35,8 @@
  import { APK_BASE64 } from './apk-data.mjs';
  import { renderInviteLanding } from '../../public/landing.mjs';
  import {
 -  BACKUP_REQUEST_MAX_BYTES, cloudBackupMeta, validateCloudBackup,
-+  BACKUP_REQUEST_MAX_BYTES, cloudBackupMeta, cloudBackupSlot, validateCloudBackup,
++  BACKUP_REQUEST_MAX_BYTES, cloudBackupDigest, cloudBackupMeta, cloudBackupSlot,
++  isCloudBackupDigest, validateCloudBackup,
  } from '../../public/cloud-backup.mjs';
  
  const LINK_PROTOCOL_VERSION = 1;
-@@ -542,12 +542,24 @@
+@@ -354,6 +355,7 @@
+     this.spectatorRate = new Map(); // sala:usuario:tipo -> [instantes] (efímero)
+     this.socketSeenAt = new WeakMap(); // ws -> último mensaje (zombi por socket)
+     this.persistedSaveSigs = new Map(); // clave -> firma ya guardada
++    this.backupLocks = new Map(); // userId -> cadena de PUT de copia (uno a uno)
+     this.statsSavedAt = new Map(); // sala -> último guardado de estadísticas
+     this.ctx.blockConcurrencyWhile(async () => {
+       const stored = await this.ctx.storage.get('db:v1');
+@@ -542,64 +544,132 @@
    backupChunkKey(userId, generation, index) {
      return `backup:v1:${userId}:${generation}:${index}`;
    }
@@ -226,27 +326,107 @@
    }
 -  async loadCloudBackup(userId) {
 -    const meta = await this.loadCloudBackupMeta(userId);
-+  async loadCloudBackup(userId, slot = 'current') {
-+    const all = await this.loadCloudBackupMeta(userId);
-+    const meta = all?.[cloudBackupSlot(slot)];
++  // Lee y verifica una generación: trozos completos, huella
++  // persistida cuadrando (si la hay; las antiguas no la traen) y
++  // JSON válido. Si algo falla: { corrupt: true, meta }, nunca se
++  // entrega como buena (revisión ChatGPT 2027-01-01).
++  async readCloudBackupEntry(userId, meta) {
      if (!meta) return null;
      let text = '';
      for (let i = 0; i < meta.chunks; i += 1) {
-@@ -567,39 +579,35 @@
-     const generation = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+       const chunk = await this.ctx.storage.get(
+         this.backupChunkKey(userId, meta.generation, i));
+-      if (typeof chunk !== 'string') return null; // copia incompleta: como si no hubiera
++      if (typeof chunk !== 'string') return { corrupt: true, meta };
+       text += chunk;
+     }
++    if (isCloudBackupDigest(meta.digest)
++        && await cloudBackupDigest(text) !== meta.digest) {
++      return { corrupt: true, meta };
++    }
+     try {
+       const backup = JSON.parse(text);
+-      return backup && typeof backup === 'object' ? { backup, meta } : null;
+-    } catch { return null; }
++      return backup && typeof backup === 'object'
++        ? { backup, meta, text } : { corrupt: true, meta };
++    } catch { return { corrupt: true, meta }; }
++  }
++  async loadCloudBackup(userId, slot = 'current') {
++    const all = await this.loadCloudBackupMeta(userId);
++    const meta = all?.[cloudBackupSlot(slot)];
++    if (!meta) return null;
++    return this.readCloudBackupEntry(userId, meta);
+   }
++  // Candado por cuenta: dos PUT simultáneos de la misma cuenta se
++  // hacen uno tras otro, nunca entrelazados (sin esto, el barrido
++  // de uno podía borrar los trozos del otro o el meta final podía
++  // apuntar a una generación ya barrida).
+   async storeCloudBackup(userId, backup) {
++    const prior = this.backupLocks.get(userId) || Promise.resolve();
++    const run = prior.catch(() => {}).then(
++      () => this.storeCloudBackupLocked(userId, backup));
++    this.backupLocks.set(userId, run);
++    try {
++      return await run;
++    } finally {
++      if (this.backupLocks.get(userId) === run) this.backupLocks.delete(userId);
++    }
++  }
++  async storeCloudBackupLocked(userId, backup) {
+     const text = JSON.stringify(backup);
+     const size = new TextEncoder().encode(text).length;
+-    const generation = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
++    const digest = await cloudBackupDigest(text);
++    const generation = `${Date.now().toString(36)}-${crypto.randomUUID()}`;
      const chunkChars = 800 * 1024;
      const chunks = Math.max(1, Math.ceil(text.length / chunkChars));
 -    const previous = await this.loadCloudBackupMeta(userId);
+-    for (let i = 0; i < chunks; i += 1) {
+-      await this.ctx.storage.put(
+-        this.backupChunkKey(userId, generation, i),
+-        text.slice(i * chunkChars, (i + 1) * chunkChars));
 +    const existing = await this.loadCloudBackupMeta(userId);
-+    const previous = existing?.current || null;
-     for (let i = 0; i < chunks; i += 1) {
-       await this.ctx.storage.put(
-         this.backupChunkKey(userId, generation, i),
-         text.slice(i * chunkChars, (i + 1) * chunkChars));
++    // Si la actual está corrupta no rota a anterior (pisaría la
++    // buena): se conserva la anterior que hubiera. La que rota
++    // gana huella persistida si era antigua y no la traía.
++    let previous = null;
++    if (existing?.current) {
++      const currentEntry = await this.readCloudBackupEntry(userId, existing.current);
++      if (!currentEntry.corrupt) {
++        previous = {
++          ...existing.current,
++          digest: isCloudBackupDigest(existing.current.digest)
++            ? existing.current.digest : await cloudBackupDigest(currentEntry.text),
++        };
++      } else {
++        previous = existing.previous || null;
++      }
      }
 -    const meta = {
+-      generation, chunks, size,
++    const writtenKeys = [];
++    try {
++      for (let i = 0; i < chunks; i += 1) {
++        const key = this.backupChunkKey(userId, generation, i);
++        await this.ctx.storage.put(
++          key, text.slice(i * chunkChars, (i + 1) * chunkChars));
++        writtenKeys.push(key);
++      }
++      // Verificación antes de publicar: se releen los trozos y la
++      // huella debe cuadrar; si no, no se toca el meta y actual y
++      // anterior de antes quedan intactas.
++      const check = await this.readCloudBackupEntry(
++        userId, { generation, chunks, digest });
++      if (check.corrupt) throw new Error('La copia escrita no verifica su huella.');
++    } catch (error) {
++      // Publicación segura ante fallos: fuera los trozos a medias
++      // de esta generación; el meta nunca se escribió.
++      try { await this.ctx.storage.delete(writtenKeys); } catch { /* barrido futuro */ }
++      throw error;
++    }
 +    const current = {
-       generation, chunks, size,
++      generation, chunks, size, digest,
        ...cloudBackupMeta(backup, size),
      };
 -    await this.ctx.storage.put(this.backupMetaKey(userId), meta);
@@ -256,8 +436,9 @@
 +    // anterior de antes siguen intactas si algo falla a mitad.
 +    await this.ctx.storage.put(this.backupMetaKey(userId), { current, previous });
 +    // Barrido de huérfanos: todo lo que no sea la actual ni la
-+    // anterior (generaciones más viejas o subidas simultáneas
-+    // perdedoras) se borra; actual y anterior nunca se tocan.
++    // anterior (generaciones más viejas) se borra; actual y
++    // anterior nunca se tocan. Con el candado por cuenta ya no hay
++    // subidas simultáneas perdedoras que barrer.
      try {
 +      const keep = new Set([generation, previous?.generation].filter(Boolean));
        const listed = await this.ctx.storage.list({
@@ -285,7 +466,7 @@
    }
  
    async saveDb() {
-@@ -1586,30 +1594,47 @@
+@@ -1586,30 +1656,63 @@
      // Copia completa en la nube de TU cuenta: solo la tuya, nunca la
      // de otro (la clave lleva tu id y la ruta exige tu sesión).
      if (pathname === '/api/me/backup' && method === 'GET') {
@@ -300,16 +481,24 @@
 +        // fuera generación/trozos, que son internos.
 +        const publicMeta = (entry) => {
 +          if (!entry) return null;
-+          const { generation, chunks, ...rest } = entry;
++          const { generation, chunks, digest, ...rest } = entry;
 +          return rest;
 +        };
 +        return jsonResponse(200, {
 +          backup: publicMeta(all?.current),
 +          previous: publicMeta(all?.previous),
 +        });
++      }
++      const loaded = await this.loadCloudBackup(user.id, slot);
++      if (loaded?.corrupt) {
++        return jsonResponse(500, {
++          error: slot === 'previous'
++            ? 'Tu copia anterior de la nube está dañada y no se ha aplicado nada.'
++            : 'Tu copia completa de la nube está dañada y no se ha aplicado nada. Si tienes copia anterior, prueba a bajar esa.',
++          code: 'BACKUP_CORRUPT',
++        });
        }
 -      const loaded = await this.loadCloudBackup(user.id);
-+      const loaded = await this.loadCloudBackup(user.id, slot);
        if (!loaded) {
          return jsonResponse(404, {
 -          error: 'Todavía no tienes ninguna copia completa guardada en la nube.',
@@ -332,8 +521,16 @@
        backup.updatedAt = Date.now();
 -      const meta = await this.storeCloudBackup(user.id, backup);
 -      return jsonResponse(200, { ok: true, backup: cloudBackupMeta(backup, meta.size) });
-+      const stored = await this.storeCloudBackup(user.id, backup);
-+      const { generation, chunks, ...previousMeta } = stored.previous || {};
++      let stored;
++      try {
++        stored = await this.storeCloudBackup(user.id, backup);
++      } catch {
++        return jsonResponse(500, {
++          error: 'No se ha podido guardar tu copia completa. La que tenías sigue intacta.',
++          code: 'BACKUP_STORE_FAILED',
++        });
++      }
++      const { generation, chunks, digest, ...previousMeta } = stored.previous || {};
 +      return jsonResponse(200, {
 +        ok: true,
 +        backup: cloudBackupMeta(backup, stored.current.size),
@@ -344,16 +541,24 @@
        // Cada informe crea un registro: cuentan todos, 10 por 10 min y
 --- a/test/copia-nube.test.mjs
 +++ b/test/copia-nube.test.mjs
-@@ -9,7 +9,7 @@
- import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+@@ -6,10 +6,14 @@
+ import test, { before, after } from 'node:test';
+ import assert from 'node:assert/strict';
+ import { spawn } from 'node:child_process';
+-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
++import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
  import { tmpdir } from 'node:os';
  import { join } from 'node:path';
 -import { validateCloudBackup, cloudBackupMeta } from '../public/cloud-backup.mjs';
-+import { validateCloudBackup, cloudBackupMeta, cloudBackupSlot } from '../public/cloud-backup.mjs';
++import {
++  validateCloudBackup, cloudBackupMeta, cloudBackupSlot,
++  cloudBackupDigest, isCloudBackupDigest,
++} from '../public/cloud-backup.mjs';
++import { createHash } from 'node:crypto';
  
  const port = 43623;
  const base = `http://127.0.0.1:${port}`;
-@@ -100,6 +100,13 @@
+@@ -100,6 +104,13 @@
    const bajar = await request('/api/me/backup', { token: yuriToken });
    assert.equal(bajar.status, 404);
    assert.match(bajar.body.error, /ninguna copia completa/);
@@ -367,7 +572,7 @@
    const sinSesion = await request('/api/me/backup?meta=1');
    assert.equal(sinSesion.status, 401);
  });
-@@ -110,6 +117,7 @@
+@@ -110,6 +121,7 @@
    assert.equal(subida.body.backup.gameName, 'Pokémon Quetzal.gba');
    assert.equal(subida.body.backup.hasSave, true);
    assert.ok(subida.body.backup.updatedAt > 0);
@@ -375,7 +580,7 @@
  
    const meta = await request('/api/me/backup?meta=1', { token: yuriToken });
    assert.equal(meta.body.backup.roomCode, 'ABC234');
-@@ -155,11 +163,48 @@
+@@ -155,11 +167,48 @@
    assert.equal(bajada.body.backup.configuracion.settings.marca, 7);
  });
  
@@ -425,7 +630,7 @@
  });
  
  test('la app tiene los botones y llama a las rutas de la copia', () => {
-@@ -169,8 +214,12 @@
+@@ -169,8 +218,12 @@
    assert.ok(html.includes('Subir copia completa a la nube'));
    assert.ok(html.includes('id="downloadCloudBackupButton"'));
    assert.ok(html.includes('Bajar copia completa de la nube'));
@@ -438,7 +643,7 @@
    assert.ok(app.includes('collectConfiguracion()'));
    assert.ok(app.includes('applyConfiguracion(backup.configuracion)'));
    // Nunca se aplica partida de otro juego.
-@@ -189,7 +238,10 @@
+@@ -189,8 +242,120 @@
    // Troceado por generación en claves propias, nunca en db:v1.
    assert.ok(cf.includes('backup:v1:${userId}:meta'));
    assert.ok(cf.includes('backupChunkKey(userId, generation, i)'));
@@ -446,7 +651,240 @@
 +  assert.ok(cf.includes('previous?.generation'));
 +  assert.ok(cf.includes('cloudBackupSlot(searchParams.get'));
 +  assert.ok(node.includes('cloudBackupSlot(searchParams.get'));
-+  assert.ok(node.includes('gba-cooplink-backups-v2'));
++  assert.ok(node.includes('gba-cooplink-backups-v3'));
    assert.ok(!cf.includes('this.db.backup'));
    // Node: archivo por usuario fuera de db.json.
    assert.ok(node.includes("join(DATA_DIR, 'backups')"));
+ });
++
++// --- Revisión ChatGPT 2027-01-01: huella persistida, publicación
++// segura, concurrencia. Estado al llegar aquí: Yuri actual=9,
++// anterior=8; José actual=3 sin anterior.
++
++function backupFileOnDisk() {
++  const dir = join(dataDir, 'backups');
++  const files = readdirSync(dir).filter((name) => name.endsWith('.json'));
++  // El de Yuri es el que tiene anterior (José solo subió una).
++  for (const name of files) {
++    const parsed = JSON.parse(readFileSync(join(dir, name), 'utf8'));
++    if (parsed.previous) return { path: join(dir, name), parsed };
++  }
++  throw new Error('sin archivo con anterior');
++}
++const digestOf = (backup) => createHash('sha256')
++  .update(JSON.stringify(backup)).digest('hex');
++
++test('huella: helper compartido SHA-256 del texto exacto', async () => {
++  const digest = await cloudBackupDigest('{"a":1}');
++  assert.equal(digest, createHash('sha256').update('{"a":1}').digest('hex'));
++  assert.ok(isCloudBackupDigest(digest));
++  assert.ok(!isCloudBackupDigest('xyz'));
++  assert.ok(!isCloudBackupDigest(null));
++});
++
++test('concurrencia Node: dos PUT a la vez, actual y anterior íntegras', async () => {
++  const [a, b] = await Promise.all([
++    put('/api/me/backup', copia(10), yuriToken),
++    put('/api/me/backup', copia(11), yuriToken),
++  ]);
++  assert.equal(a.status, 200, JSON.stringify(a.body));
++  assert.equal(b.status, 200, JSON.stringify(b.body));
++  const actual = await request('/api/me/backup', { token: yuriToken });
++  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
++  const marcas = [
++    actual.body.backup.configuracion.settings.marca,
++    anterior.body.backup.configuracion.settings.marca,
++  ].sort((x, y) => x - y);
++  // Una de las dos es la actual y la otra la anterior: ninguna se
++  // pierde ni queda mezclada con la de antes (9).
++  assert.deepEqual(marcas, [10, 11]);
++  // En disco: formato v3 con huella persistida que cuadra en ambas.
++  const { parsed } = backupFileOnDisk();
++  assert.equal(parsed.format, 'gba-cooplink-backups-v3');
++  assert.equal(parsed.current.digest, digestOf(parsed.current.backup));
++  assert.equal(parsed.previous.digest, digestOf(parsed.previous.backup));
++});
++
++test('corrupción Node: actual dañada no se entrega y la anterior restaura', async () => {
++  const { path, parsed } = backupFileOnDisk();
++  const marcaAnterior = parsed.previous.backup.configuracion.settings.marca;
++  // Dañar la actual sin tocar su huella persistida.
++  parsed.current.backup.configuracion.settings.marca = 99;
++  writeFileSync(path, JSON.stringify(parsed));
++  const actual = await request('/api/me/backup', { token: yuriToken });
++  assert.equal(actual.status, 500);
++  assert.equal(actual.body.code, 'BACKUP_CORRUPT');
++  // Restauración de la anterior: sigue bajando buena.
++  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
++  assert.equal(anterior.status, 200);
++  assert.equal(anterior.body.backup.configuracion.settings.marca, marcaAnterior);
++  const meta = await request('/api/me/backup?meta=1', { token: yuriToken });
++  assert.equal(meta.body.backup, null);
++  assert.ok(meta.body.previous);
++  // Subir una nueva no rota la corrupta sobre la anterior buena.
++  const subida = await put('/api/me/backup', copia(12), yuriToken);
++  assert.equal(subida.status, 200);
++  const nueva = await request('/api/me/backup', { token: yuriToken });
++  assert.equal(nueva.body.backup.configuracion.settings.marca, 12);
++  const anterior2 = await request('/api/me/backup?slot=previous', { token: yuriToken });
++  assert.equal(anterior2.body.backup.configuracion.settings.marca, marcaAnterior);
++});
++
++test('interrupción Node: un temporal a medias no afecta a las copias', async () => {
++  const { path } = backupFileOnDisk();
++  writeFileSync(`${path}.1234.muerto.tmp`, '{"format":"gba-cooplink-backups-v3","current":{"backup"');
++  const actual = await request('/api/me/backup', { token: yuriToken });
++  assert.equal(actual.status, 200);
++  assert.equal(actual.body.backup.configuracion.settings.marca, 12);
++  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
++  assert.equal(anterior.status, 200);
++});
++
++test('publicación segura y candado: fuente Node y Cloudflare', () => {
++  const cf = readFileSync(new URL('../cloudflare/src/index.js', import.meta.url), 'utf8');
++  const node = readFileSync(new URL('../server.mjs', import.meta.url), 'utf8');
++  // Node: temporal único, fsync, relectura+huella antes de renombrar,
++  // limpieza del temporal y error honesto sin pisar lo anterior.
++  assert.ok(node.includes('randomUUID()}.tmp'));
++  assert.ok(node.includes("flag: 'wx'"));
++  assert.ok(node.includes('fsyncSync(fd)'));
++  assert.ok(node.indexOf('backupEntryDigest(entry.backup) !== entry.digest')
++    < node.indexOf('renameSync(temp, path)'));
++  assert.ok(node.includes('unlinkSync(temp)'));
++  assert.ok(node.includes("'BACKUP_STORE_FAILED'"));
++  assert.ok(node.includes("'BACKUP_CORRUPT'"));
++  // Cloudflare: candado por cuenta, huella en el meta, relectura de
++  // trozos antes de escribir el meta, limpieza si falla a mitad.
++  assert.ok(cf.includes('this.backupLocks = new Map()'));
++  assert.ok(cf.includes('storeCloudBackupLocked'));
++  assert.ok(cf.includes('cloudBackupDigest(text)'));
++  assert.ok(cf.indexOf('check.corrupt')
++    < cf.indexOf('await this.ctx.storage.put(this.backupMetaKey(userId)'));
++  assert.ok(cf.includes('await this.ctx.storage.delete(writtenKeys)'));
++  assert.ok(cf.includes("'BACKUP_STORE_FAILED'"));
++  assert.ok(cf.includes("'BACKUP_CORRUPT'"));
++  assert.ok(cf.includes('crypto.randomUUID()'));
++});
+--- a/cloudflare/test/copia-nube.check.mjs
++++ b/cloudflare/test/copia-nube.check.mjs
+@@ -0,0 +1,120 @@
++// Copia completa actual+anterior en Cloudflare local (wrangler dev
++// --local, sin cuenta): rotación, restauración de la anterior y dos
++// PUT simultáneos de la misma cuenta (candado por cuenta, revisión
++// ChatGPT 2027-01-01). La corrupción de trozos se verifica en Node
++// y por fuente; aquí el almacenamiento del DO no se toca desde fuera.
++import test, { before, after } from 'node:test';
++import assert from 'node:assert/strict';
++import { spawn } from 'node:child_process';
++import { mkdtempSync, rmSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++
++const port = 18790;
++const base = `http://127.0.0.1:${port}`;
++let child;
++let persistDir;
++let token;
++
++const b64 = (bytes) => Buffer.from(bytes).toString('base64');
++const copia = (marca) => ({
++  version: 1,
++  roomCode: 'ABC234',
++  gameHash: 'huella-quetzal',
++  gameName: 'Pokémon Quetzal.gba',
++  configuracion: { version: 1, settings: { marca } },
++  save: { data: b64(new Uint8Array(32768).fill(marca)) },
++  states: [],
++  coopState: null,
++});
++async function request(path, { auth, ...options } = {}) {
++  const response = await fetch(`${base}${path}`, {
++    ...options,
++    headers: {
++      'content-type': 'application/json',
++      ...(auth ? { authorization: `Bearer ${auth}` } : {}),
++    },
++  });
++  return { status: response.status, body: await response.json() };
++}
++const put = (body) => request('/api/me/backup', {
++  method: 'PUT', auth: token, body: JSON.stringify(body),
++});
++
++before(async () => {
++  persistDir = mkdtempSync(join(tmpdir(), 'gba-cooplink-cf-copia-'));
++  child = spawn(join(new URL('..', import.meta.url).pathname, 'node_modules', '.bin', 'wrangler'),
++    ['dev', '--local', '--port', String(port),
++      '--persist-to', persistDir, '--inspector-port', '19290',
++      '--show-interactive-dev-session=false'], {
++      cwd: new URL('..', import.meta.url),
++      env: { ...process.env, CI: 'true', WRANGLER_SEND_METRICS: 'false' },
++      stdio: ['ignore', 'pipe', 'pipe'],
++      detached: true,
++    });
++  let output = '';
++  child.stdout.on('data', (chunk) => { output += chunk; });
++  child.stderr.on('data', (chunk) => { output += chunk; });
++  for (let attempt = 0; attempt < 150; attempt++) {
++    try {
++      const response = await fetch(`${base}/api/health`);
++      if (response.ok) break;
++    } catch {}
++    if (child.exitCode !== null) throw new Error(`wrangler dev murió:\n${output}`);
++    await new Promise((resolve) => setTimeout(resolve, 200));
++    if (attempt === 149) throw new Error(`wrangler dev no arrancó:\n${output}`);
++  }
++  const registro = await request('/api/register', {
++    method: 'POST',
++    body: JSON.stringify({ username: 'yurieg98', password: 'clave-yuri-123' }),
++  });
++  assert.equal(registro.status, 201, JSON.stringify(registro.body));
++  token = registro.body.token;
++});
++
++after(async () => {
++  if (child && child.exitCode === null) {
++    const exited = new Promise((resolve) => child.once('exit', resolve));
++    try { process.kill(-child.pid, 'SIGTERM'); } catch { child.kill('SIGTERM'); }
++    await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5000))]);
++    if (child.exitCode === null) {
++      try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
++    }
++  }
++  if (persistDir) rmSync(persistDir, { recursive: true, force: true });
++});
++
++test('Cloudflare: subir, rotar y restaurar la anterior', async () => {
++  assert.equal((await put(copia(7))).status, 200);
++  const segunda = await put(copia(8));
++  assert.equal(segunda.status, 200);
++  assert.ok(segunda.body.previous.updatedAt > 0);
++  // La huella es interna: no sale en metadatos.
++  assert.equal(segunda.body.backup.digest, undefined);
++  assert.equal(segunda.body.previous.digest, undefined);
++  const actual = await request('/api/me/backup', { auth: token });
++  assert.equal(actual.body.backup.configuracion.settings.marca, 8);
++  const anterior = await request('/api/me/backup?slot=previous', { auth: token });
++  assert.equal(anterior.status, 200);
++  assert.equal(anterior.body.backup.configuracion.settings.marca, 7);
++  const meta = await request('/api/me/backup?meta=1', { auth: token });
++  assert.equal(meta.body.backup.digest, undefined);
++  assert.equal(meta.body.previous.digest, undefined);
++});
++
++test('Cloudflare: dos PUT simultáneos, actual y anterior íntegras', async () => {
++  const [a, b] = await Promise.all([put(copia(10)), put(copia(11))]);
++  assert.equal(a.status, 200, JSON.stringify(a.body));
++  assert.equal(b.status, 200, JSON.stringify(b.body));
++  const actual = await request('/api/me/backup', { auth: token });
++  const anterior = await request('/api/me/backup?slot=previous', { auth: token });
++  assert.equal(actual.status, 200);
++  assert.equal(anterior.status, 200);
++  const marcas = [
++    actual.body.backup.configuracion.settings.marca,
++    anterior.body.backup.configuracion.settings.marca,
++  ].sort((x, y) => x - y);
++  assert.deepEqual(marcas, [10, 11]);
++  assert.equal(Buffer.from(actual.body.backup.save.data, 'base64').length, 32768);
++  assert.equal(Buffer.from(anterior.body.backup.save.data, 'base64').length, 32768);
++});

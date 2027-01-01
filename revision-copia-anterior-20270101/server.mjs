@@ -1,7 +1,7 @@
 import { createServer as createHttpServer } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeRoomCode, normalizeUsername, validateCredentials } from './public/logic.mjs';
@@ -146,19 +146,36 @@ function backupFilePath(userId) {
 // una anterior. El archivo guarda las dos juntas y se sustituye de
 // forma atómica, así nunca queda una sin la otra a medias. Los
 // archivos antiguos (una sola copia suelta) se leen como actual.
+function backupEntryDigest(backup) {
+  return createHash('sha256').update(JSON.stringify(backup)).digest('hex');
+}
+// Una entrada guardada: { backup, size, digest } verificada, o
+// { backup: null, corrupt: true } si su huella persistida no cuadra
+// (revisión ChatGPT 2027-01-01). Las entradas antiguas sin huella
+// (formatos v1/v2) se aceptan y ganan huella al rotar a anterior.
+function cloudBackupEntry(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const wrapped = raw.backup && typeof raw.backup === 'object' && !Array.isArray(raw.backup);
+  const backup = wrapped ? raw.backup : raw;
+  const size = Buffer.byteLength(JSON.stringify(backup));
+  const digest = backupEntryDigest(backup);
+  if (wrapped && raw.digest && raw.digest !== digest) {
+    return { backup: null, corrupt: true, size: raw.size ?? size, digest: raw.digest };
+  }
+  return { backup, size, digest };
+}
 function loadCloudBackups(userId) {
   try {
     const text = readFileSync(backupFilePath(userId), 'utf8');
     const parsed = JSON.parse(text);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    const entry = (backup) => (backup && typeof backup === 'object' && !Array.isArray(backup)
-      ? { backup, size: Buffer.byteLength(JSON.stringify(backup)) } : null);
-    if (parsed.format === 'gba-cooplink-backups-v2') {
-      const current = entry(parsed.current);
+    if (parsed.format === 'gba-cooplink-backups-v3'
+        || parsed.format === 'gba-cooplink-backups-v2') {
+      const current = cloudBackupEntry(parsed.current);
       if (!current) return null;
-      return { current, previous: entry(parsed.previous) };
+      return { current, previous: cloudBackupEntry(parsed.previous) };
     }
-    const current = entry(parsed);
+    const current = cloudBackupEntry(parsed);
     return current ? { current, previous: null } : null;
   } catch { return null; }
 }
@@ -167,16 +184,49 @@ function loadCloudBackup(userId, slot = 'current') {
 }
 function storeCloudBackup(userId, backup) {
   const existing = loadCloudBackups(userId);
-  const previous = existing?.current || null;
+  // Si la actual está corrupta no rota a anterior (pisaría la buena):
+  // se conserva la anterior que hubiera y solo se sustituye la actual.
+  const previous = existing?.current && !existing.current.corrupt
+    ? existing.current
+    : (existing?.previous && !existing.previous.corrupt ? existing.previous : null);
+  const current = {
+    backup,
+    size: Buffer.byteLength(JSON.stringify(backup)),
+    digest: backupEntryDigest(backup),
+  };
   const text = JSON.stringify({
-    format: 'gba-cooplink-backups-v2', current: backup,
-    previous: previous?.backup || null,
+    format: 'gba-cooplink-backups-v3',
+    current,
+    previous: previous
+      ? { backup: previous.backup, size: previous.size, digest: previous.digest }
+      : null,
   });
   const path = backupFilePath(userId);
-  const temp = `${path}.tmp`;
-  writeFileSync(temp, text);
-  renameSync(temp, path); // atómico: nunca queda media copia
-  return { size: Buffer.byteLength(JSON.stringify(backup)), previous };
+  // Temporal único por subida: dos PUT simultáneos nunca comparten
+  // temporal (antes era siempre `${path}.tmp`).
+  const temp = `${path}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(temp, text, { flag: 'wx' });
+    const fd = openSync(temp, 'r');
+    try { fsyncSync(fd); } finally { closeSync(fd); }
+    // Verificación antes de publicar: se relee el temporal y las
+    // huellas de actual y anterior deben cuadrar; si no, no se
+    // renombra y lo guardado de antes queda intacto.
+    const check = JSON.parse(readFileSync(temp, 'utf8'));
+    for (const entry of [check.current, check.previous]) {
+      if (entry && backupEntryDigest(entry.backup) !== entry.digest) {
+        throw new Error('La copia escrita no verifica su huella.');
+      }
+    }
+    renameSync(temp, path); // atómico: nunca queda media copia
+    try {
+      const dirFd = openSync(BACKUPS_DIR, 'r');
+      try { fsyncSync(dirFd); } finally { closeSync(dirFd); }
+    } catch { /* fsync de directorio no disponible: el renombrado ya vale */ }
+  } finally {
+    try { unlinkSync(temp); } catch { /* ya renombrado o nunca creado */ }
+  }
+  return { size: current.size, previous };
 }
 const persistedSaveSigs = new Map();
 const persistedSavePaths = new Map(); // clave -> ruta que escribimos nosotros
@@ -1320,12 +1370,21 @@ async function handleApi(req, res, pathname, searchParams = new URLSearchParams(
     if (searchParams.get('meta') === '1') {
       const all = loadCloudBackups(user.id);
       return sendJson(res, 200, {
-        backup: all ? cloudBackupMeta(all.current.backup, all.current.size) : null,
-        previous: all?.previous
+        backup: all?.current && !all.current.corrupt
+          ? cloudBackupMeta(all.current.backup, all.current.size) : null,
+        previous: all?.previous && !all.previous.corrupt
           ? cloudBackupMeta(all.previous.backup, all.previous.size) : null,
       });
     }
     const loaded = loadCloudBackup(user.id, slot);
+    if (loaded?.corrupt) {
+      return sendJson(res, 500, {
+        error: slot === 'previous'
+          ? 'Tu copia anterior de la nube está dañada y no se ha aplicado nada.'
+          : 'Tu copia completa de la nube está dañada y no se ha aplicado nada. Si tienes copia anterior, prueba a bajar esa.',
+        code: 'BACKUP_CORRUPT',
+      });
+    }
     if (!loaded) {
       return sendJson(res, 404, {
         error: slot === 'previous'
@@ -1344,7 +1403,15 @@ async function handleApi(req, res, pathname, searchParams = new URLSearchParams(
     const { backup, error, status } = validateCloudBackup(body);
     if (error) return sendJson(res, status || 400, { error });
     backup.updatedAt = Date.now();
-    const stored = storeCloudBackup(user.id, backup);
+    let stored;
+    try {
+      stored = storeCloudBackup(user.id, backup);
+    } catch {
+      return sendJson(res, 500, {
+        error: 'No se ha podido guardar tu copia completa. La que tenías sigue intacta.',
+        code: 'BACKUP_STORE_FAILED',
+      });
+    }
     return sendJson(res, 200, {
       ok: true,
       backup: cloudBackupMeta(backup, stored.size),

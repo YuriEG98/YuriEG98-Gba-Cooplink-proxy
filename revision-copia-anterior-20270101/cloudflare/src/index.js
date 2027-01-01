@@ -35,7 +35,8 @@ import { makeRoomCode, normalizeUsername, validateCredentials } from '../../publ
 import { APK_BASE64 } from './apk-data.mjs';
 import { renderInviteLanding } from '../../public/landing.mjs';
 import {
-  BACKUP_REQUEST_MAX_BYTES, cloudBackupMeta, cloudBackupSlot, validateCloudBackup,
+  BACKUP_REQUEST_MAX_BYTES, cloudBackupDigest, cloudBackupMeta, cloudBackupSlot,
+  isCloudBackupDigest, validateCloudBackup,
 } from '../../public/cloud-backup.mjs';
 
 const LINK_PROTOCOL_VERSION = 1;
@@ -354,6 +355,7 @@ export class CoopLinkServer extends DurableObject {
     this.spectatorRate = new Map(); // sala:usuario:tipo -> [instantes] (efímero)
     this.socketSeenAt = new WeakMap(); // ws -> último mensaje (zombi por socket)
     this.persistedSaveSigs = new Map(); // clave -> firma ya guardada
+    this.backupLocks = new Map(); // userId -> cadena de PUT de copia (uno a uno)
     this.statsSavedAt = new Map(); // sala -> último guardado de estadísticas
     this.ctx.blockConcurrencyWhile(async () => {
       const stored = await this.ctx.storage.get('db:v1');
@@ -557,45 +559,105 @@ export class CoopLinkServer extends DurableObject {
     }
     return meta.generation ? { current: meta, previous: null } : null;
   }
-  async loadCloudBackup(userId, slot = 'current') {
-    const all = await this.loadCloudBackupMeta(userId);
-    const meta = all?.[cloudBackupSlot(slot)];
+  // Lee y verifica una generación: trozos completos, huella
+  // persistida cuadrando (si la hay; las antiguas no la traen) y
+  // JSON válido. Si algo falla: { corrupt: true, meta }, nunca se
+  // entrega como buena (revisión ChatGPT 2027-01-01).
+  async readCloudBackupEntry(userId, meta) {
     if (!meta) return null;
     let text = '';
     for (let i = 0; i < meta.chunks; i += 1) {
       const chunk = await this.ctx.storage.get(
         this.backupChunkKey(userId, meta.generation, i));
-      if (typeof chunk !== 'string') return null; // copia incompleta: como si no hubiera
+      if (typeof chunk !== 'string') return { corrupt: true, meta };
       text += chunk;
+    }
+    if (isCloudBackupDigest(meta.digest)
+        && await cloudBackupDigest(text) !== meta.digest) {
+      return { corrupt: true, meta };
     }
     try {
       const backup = JSON.parse(text);
-      return backup && typeof backup === 'object' ? { backup, meta } : null;
-    } catch { return null; }
+      return backup && typeof backup === 'object'
+        ? { backup, meta, text } : { corrupt: true, meta };
+    } catch { return { corrupt: true, meta }; }
   }
+  async loadCloudBackup(userId, slot = 'current') {
+    const all = await this.loadCloudBackupMeta(userId);
+    const meta = all?.[cloudBackupSlot(slot)];
+    if (!meta) return null;
+    return this.readCloudBackupEntry(userId, meta);
+  }
+  // Candado por cuenta: dos PUT simultáneos de la misma cuenta se
+  // hacen uno tras otro, nunca entrelazados (sin esto, el barrido
+  // de uno podía borrar los trozos del otro o el meta final podía
+  // apuntar a una generación ya barrida).
   async storeCloudBackup(userId, backup) {
+    const prior = this.backupLocks.get(userId) || Promise.resolve();
+    const run = prior.catch(() => {}).then(
+      () => this.storeCloudBackupLocked(userId, backup));
+    this.backupLocks.set(userId, run);
+    try {
+      return await run;
+    } finally {
+      if (this.backupLocks.get(userId) === run) this.backupLocks.delete(userId);
+    }
+  }
+  async storeCloudBackupLocked(userId, backup) {
     const text = JSON.stringify(backup);
     const size = new TextEncoder().encode(text).length;
-    const generation = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    const digest = await cloudBackupDigest(text);
+    const generation = `${Date.now().toString(36)}-${crypto.randomUUID()}`;
     const chunkChars = 800 * 1024;
     const chunks = Math.max(1, Math.ceil(text.length / chunkChars));
     const existing = await this.loadCloudBackupMeta(userId);
-    const previous = existing?.current || null;
-    for (let i = 0; i < chunks; i += 1) {
-      await this.ctx.storage.put(
-        this.backupChunkKey(userId, generation, i),
-        text.slice(i * chunkChars, (i + 1) * chunkChars));
+    // Si la actual está corrupta no rota a anterior (pisaría la
+    // buena): se conserva la anterior que hubiera. La que rota
+    // gana huella persistida si era antigua y no la traía.
+    let previous = null;
+    if (existing?.current) {
+      const currentEntry = await this.readCloudBackupEntry(userId, existing.current);
+      if (!currentEntry.corrupt) {
+        previous = {
+          ...existing.current,
+          digest: isCloudBackupDigest(existing.current.digest)
+            ? existing.current.digest : await cloudBackupDigest(currentEntry.text),
+        };
+      } else {
+        previous = existing.previous || null;
+      }
+    }
+    const writtenKeys = [];
+    try {
+      for (let i = 0; i < chunks; i += 1) {
+        const key = this.backupChunkKey(userId, generation, i);
+        await this.ctx.storage.put(
+          key, text.slice(i * chunkChars, (i + 1) * chunkChars));
+        writtenKeys.push(key);
+      }
+      // Verificación antes de publicar: se releen los trozos y la
+      // huella debe cuadrar; si no, no se toca el meta y actual y
+      // anterior de antes quedan intactas.
+      const check = await this.readCloudBackupEntry(
+        userId, { generation, chunks, digest });
+      if (check.corrupt) throw new Error('La copia escrita no verifica su huella.');
+    } catch (error) {
+      // Publicación segura ante fallos: fuera los trozos a medias
+      // de esta generación; el meta nunca se escribió.
+      try { await this.ctx.storage.delete(writtenKeys); } catch { /* barrido futuro */ }
+      throw error;
     }
     const current = {
-      generation, chunks, size,
+      generation, chunks, size, digest,
       ...cloudBackupMeta(backup, size),
     };
     // El meta se escribe al final: hasta aquí la actual y la
     // anterior de antes siguen intactas si algo falla a mitad.
     await this.ctx.storage.put(this.backupMetaKey(userId), { current, previous });
     // Barrido de huérfanos: todo lo que no sea la actual ni la
-    // anterior (generaciones más viejas o subidas simultáneas
-    // perdedoras) se borra; actual y anterior nunca se tocan.
+    // anterior (generaciones más viejas) se borra; actual y
+    // anterior nunca se tocan. Con el candado por cuenta ya no hay
+    // subidas simultáneas perdedoras que barrer.
     try {
       const keep = new Set([generation, previous?.generation].filter(Boolean));
       const listed = await this.ctx.storage.list({
@@ -1601,7 +1663,7 @@ export class CoopLinkServer extends DurableObject {
         // fuera generación/trozos, que son internos.
         const publicMeta = (entry) => {
           if (!entry) return null;
-          const { generation, chunks, ...rest } = entry;
+          const { generation, chunks, digest, ...rest } = entry;
           return rest;
         };
         return jsonResponse(200, {
@@ -1610,6 +1672,14 @@ export class CoopLinkServer extends DurableObject {
         });
       }
       const loaded = await this.loadCloudBackup(user.id, slot);
+      if (loaded?.corrupt) {
+        return jsonResponse(500, {
+          error: slot === 'previous'
+            ? 'Tu copia anterior de la nube está dañada y no se ha aplicado nada.'
+            : 'Tu copia completa de la nube está dañada y no se ha aplicado nada. Si tienes copia anterior, prueba a bajar esa.',
+          code: 'BACKUP_CORRUPT',
+        });
+      }
       if (!loaded) {
         return jsonResponse(404, {
           error: slot === 'previous'
@@ -1628,8 +1698,16 @@ export class CoopLinkServer extends DurableObject {
       const { backup, error, status } = validateCloudBackup(body);
       if (error) return jsonResponse(status || 400, { error });
       backup.updatedAt = Date.now();
-      const stored = await this.storeCloudBackup(user.id, backup);
-      const { generation, chunks, ...previousMeta } = stored.previous || {};
+      let stored;
+      try {
+        stored = await this.storeCloudBackup(user.id, backup);
+      } catch {
+        return jsonResponse(500, {
+          error: 'No se ha podido guardar tu copia completa. La que tenías sigue intacta.',
+          code: 'BACKUP_STORE_FAILED',
+        });
+      }
+      const { generation, chunks, digest, ...previousMeta } = stored.previous || {};
       return jsonResponse(200, {
         ok: true,
         backup: cloudBackupMeta(backup, stored.current.size),

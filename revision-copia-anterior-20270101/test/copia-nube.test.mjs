@@ -6,10 +6,14 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { validateCloudBackup, cloudBackupMeta, cloudBackupSlot } from '../public/cloud-backup.mjs';
+import {
+  validateCloudBackup, cloudBackupMeta, cloudBackupSlot,
+  cloudBackupDigest, isCloudBackupDigest,
+} from '../public/cloud-backup.mjs';
+import { createHash } from 'node:crypto';
 
 const port = 43623;
 const base = `http://127.0.0.1:${port}`;
@@ -241,8 +245,117 @@ test('Cloudflare: misma ruta, validación compartida y troceado propio', () => {
   assert.ok(cf.includes('previous?.generation'));
   assert.ok(cf.includes('cloudBackupSlot(searchParams.get'));
   assert.ok(node.includes('cloudBackupSlot(searchParams.get'));
-  assert.ok(node.includes('gba-cooplink-backups-v2'));
+  assert.ok(node.includes('gba-cooplink-backups-v3'));
   assert.ok(!cf.includes('this.db.backup'));
   // Node: archivo por usuario fuera de db.json.
   assert.ok(node.includes("join(DATA_DIR, 'backups')"));
+});
+
+// --- Revisión ChatGPT 2027-01-01: huella persistida, publicación
+// segura, concurrencia. Estado al llegar aquí: Yuri actual=9,
+// anterior=8; José actual=3 sin anterior.
+
+function backupFileOnDisk() {
+  const dir = join(dataDir, 'backups');
+  const files = readdirSync(dir).filter((name) => name.endsWith('.json'));
+  // El de Yuri es el que tiene anterior (José solo subió una).
+  for (const name of files) {
+    const parsed = JSON.parse(readFileSync(join(dir, name), 'utf8'));
+    if (parsed.previous) return { path: join(dir, name), parsed };
+  }
+  throw new Error('sin archivo con anterior');
+}
+const digestOf = (backup) => createHash('sha256')
+  .update(JSON.stringify(backup)).digest('hex');
+
+test('huella: helper compartido SHA-256 del texto exacto', async () => {
+  const digest = await cloudBackupDigest('{"a":1}');
+  assert.equal(digest, createHash('sha256').update('{"a":1}').digest('hex'));
+  assert.ok(isCloudBackupDigest(digest));
+  assert.ok(!isCloudBackupDigest('xyz'));
+  assert.ok(!isCloudBackupDigest(null));
+});
+
+test('concurrencia Node: dos PUT a la vez, actual y anterior íntegras', async () => {
+  const [a, b] = await Promise.all([
+    put('/api/me/backup', copia(10), yuriToken),
+    put('/api/me/backup', copia(11), yuriToken),
+  ]);
+  assert.equal(a.status, 200, JSON.stringify(a.body));
+  assert.equal(b.status, 200, JSON.stringify(b.body));
+  const actual = await request('/api/me/backup', { token: yuriToken });
+  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
+  const marcas = [
+    actual.body.backup.configuracion.settings.marca,
+    anterior.body.backup.configuracion.settings.marca,
+  ].sort((x, y) => x - y);
+  // Una de las dos es la actual y la otra la anterior: ninguna se
+  // pierde ni queda mezclada con la de antes (9).
+  assert.deepEqual(marcas, [10, 11]);
+  // En disco: formato v3 con huella persistida que cuadra en ambas.
+  const { parsed } = backupFileOnDisk();
+  assert.equal(parsed.format, 'gba-cooplink-backups-v3');
+  assert.equal(parsed.current.digest, digestOf(parsed.current.backup));
+  assert.equal(parsed.previous.digest, digestOf(parsed.previous.backup));
+});
+
+test('corrupción Node: actual dañada no se entrega y la anterior restaura', async () => {
+  const { path, parsed } = backupFileOnDisk();
+  const marcaAnterior = parsed.previous.backup.configuracion.settings.marca;
+  // Dañar la actual sin tocar su huella persistida.
+  parsed.current.backup.configuracion.settings.marca = 99;
+  writeFileSync(path, JSON.stringify(parsed));
+  const actual = await request('/api/me/backup', { token: yuriToken });
+  assert.equal(actual.status, 500);
+  assert.equal(actual.body.code, 'BACKUP_CORRUPT');
+  // Restauración de la anterior: sigue bajando buena.
+  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
+  assert.equal(anterior.status, 200);
+  assert.equal(anterior.body.backup.configuracion.settings.marca, marcaAnterior);
+  const meta = await request('/api/me/backup?meta=1', { token: yuriToken });
+  assert.equal(meta.body.backup, null);
+  assert.ok(meta.body.previous);
+  // Subir una nueva no rota la corrupta sobre la anterior buena.
+  const subida = await put('/api/me/backup', copia(12), yuriToken);
+  assert.equal(subida.status, 200);
+  const nueva = await request('/api/me/backup', { token: yuriToken });
+  assert.equal(nueva.body.backup.configuracion.settings.marca, 12);
+  const anterior2 = await request('/api/me/backup?slot=previous', { token: yuriToken });
+  assert.equal(anterior2.body.backup.configuracion.settings.marca, marcaAnterior);
+});
+
+test('interrupción Node: un temporal a medias no afecta a las copias', async () => {
+  const { path } = backupFileOnDisk();
+  writeFileSync(`${path}.1234.muerto.tmp`, '{"format":"gba-cooplink-backups-v3","current":{"backup"');
+  const actual = await request('/api/me/backup', { token: yuriToken });
+  assert.equal(actual.status, 200);
+  assert.equal(actual.body.backup.configuracion.settings.marca, 12);
+  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
+  assert.equal(anterior.status, 200);
+});
+
+test('publicación segura y candado: fuente Node y Cloudflare', () => {
+  const cf = readFileSync(new URL('../cloudflare/src/index.js', import.meta.url), 'utf8');
+  const node = readFileSync(new URL('../server.mjs', import.meta.url), 'utf8');
+  // Node: temporal único, fsync, relectura+huella antes de renombrar,
+  // limpieza del temporal y error honesto sin pisar lo anterior.
+  assert.ok(node.includes('randomUUID()}.tmp'));
+  assert.ok(node.includes("flag: 'wx'"));
+  assert.ok(node.includes('fsyncSync(fd)'));
+  assert.ok(node.indexOf('backupEntryDigest(entry.backup) !== entry.digest')
+    < node.indexOf('renameSync(temp, path)'));
+  assert.ok(node.includes('unlinkSync(temp)'));
+  assert.ok(node.includes("'BACKUP_STORE_FAILED'"));
+  assert.ok(node.includes("'BACKUP_CORRUPT'"));
+  // Cloudflare: candado por cuenta, huella en el meta, relectura de
+  // trozos antes de escribir el meta, limpieza si falla a mitad.
+  assert.ok(cf.includes('this.backupLocks = new Map()'));
+  assert.ok(cf.includes('storeCloudBackupLocked'));
+  assert.ok(cf.includes('cloudBackupDigest(text)'));
+  assert.ok(cf.indexOf('check.corrupt')
+    < cf.indexOf('await this.ctx.storage.put(this.backupMetaKey(userId)'));
+  assert.ok(cf.includes('await this.ctx.storage.delete(writtenKeys)'));
+  assert.ok(cf.includes("'BACKUP_STORE_FAILED'"));
+  assert.ok(cf.includes("'BACKUP_CORRUPT'"));
+  assert.ok(cf.includes('crypto.randomUUID()'));
 });

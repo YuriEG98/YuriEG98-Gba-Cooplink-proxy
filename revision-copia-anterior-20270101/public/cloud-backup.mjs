@@ -134,6 +134,20 @@ export function validateCloudBackup(body) {
   };
 }
 
+// Huella SHA-256 (hex) del texto exacto guardado de una copia.
+// Se persiste junto a la copia y se verifica al publicar y al leer
+// (revisión ChatGPT 2027-01-01): si el guardado se corrompe o se
+// corta, la huella no cuadra y esa copia no se entrega como buena.
+export async function cloudBackupDigest(text) {
+  const bytes = new TextEncoder().encode(String(text));
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(hash)]
+    .map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+export function isCloudBackupDigest(value) {
+  return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
+}
+
 // Hueco pedido por el cliente: solo «previous» es la anterior;
 // cualquier otra cosa es la actual (compatibilidad con clientes
 // anteriores a guardar actual+anterior, 2027-01-01).
