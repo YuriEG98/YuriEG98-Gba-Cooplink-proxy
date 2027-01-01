@@ -1,0 +1,452 @@
+--- a/public/cloud-backup.mjs
++++ b/public/cloud-backup.mjs
+@@ -134,6 +134,13 @@
+   };
+ }
+ 
++// Hueco pedido por el cliente: solo «previous» es la anterior;
++// cualquier otra cosa es la actual (compatibilidad con clientes
++// anteriores a guardar actual+anterior, 2027-01-01).
++export function cloudBackupSlot(value) {
++  return value === 'previous' ? 'previous' : 'current';
++}
++
+ // Metadatos de una copia guardada, sin ningún dato (para enseñar
+ // fecha/juego/sala antes de bajarla y confirmar).
+ export function cloudBackupMeta(backup, size = null) {
+--- a/public/app.js
++++ b/public/app.js
+@@ -9997,14 +9997,21 @@
+   const when = result.backup?.updatedAt
+     ? new Date(result.backup.updatedAt).toLocaleString('es-ES') : 'ahora';
+   setMessage(`Copia completa subida a la nube (${when}): ${parts.join(', ')}. `
++    + (result.previous
++      ? 'La copia que tenías queda guardada como anterior, por si esta sale mal. '
++      : '')
+     + 'Si reinstalas la app, entra con tu cuenta y baja tu copia para recuperarlo todo.');
+ }
+-async function downloadCloudBackup() {
++async function downloadCloudBackup(slot = 'current') {
++  const previous = slot === 'previous';
+   if (!state.user) { setMessage('Entra primero con tu cuenta para bajar tu copia completa de la nube.'); return; }
+   if (state.coop) { setMessage('Para el cooperativo antes de bajar tu copia completa de la nube.'); return; }
+-  const { backup: meta } = await api('/api/me/backup?meta=1');
++  const metaResponse = await api('/api/me/backup?meta=1');
++  const meta = previous ? metaResponse.previous : metaResponse.backup;
+   if (!meta) {
+-    setMessage('Todavía no tienes ninguna copia completa guardada en la nube. Súbela primero con «Subir copia completa a la nube».');
++    setMessage(previous
++      ? 'Todavía no tienes ninguna copia anterior guardada en la nube. Al subir una copia nueva, la que tenías pasará a ser la anterior.'
++      : 'Todavía no tienes ninguna copia completa guardada en la nube. Súbela primero con «Subir copia completa a la nube».');
+     return;
+   }
+   const when = meta.updatedAt ? new Date(meta.updatedAt).toLocaleString('es-ES') : 'fecha desconocida';
+@@ -10014,11 +10021,11 @@
+     meta.stateCount ? `${meta.stateCount} estado(s)` : null,
+     meta.hasCoopState ? 'estado entre todos' : null,
+   ].filter(Boolean).join(', ');
+-  if (!confirm(`Tu copia completa en la nube es del ${when}`
++  if (!confirm(`Tu copia ${previous ? 'anterior ' : 'completa '}en la nube es del ${when}`
+       + `${meta.gameName ? `, del juego «${meta.gameName}»` : ''}`
+       + `${meta.roomCode ? `, sala ${meta.roomCode}` : ''} (${contents}). `
+       + '¿Bajarla y aplicarla en este móvil?')) return;
+-  const { backup } = await api('/api/me/backup');
++  const { backup } = await api(previous ? '/api/me/backup?slot=previous' : '/api/me/backup');
+   if (!backup) { setMessage('Todavía no tienes ninguna copia completa guardada en la nube.'); return; }
+   const configApplied = applyConfiguracion(backup.configuracion);
+   const sameGame = Boolean(state.room && state.game?.hash && backup.gameHash
+@@ -10064,7 +10071,7 @@
+       ? 'la partida y los estados no se han aplicado porque el juego de esta sala no es el mismo que el de la copia'
+       : 'la partida y los estados no se han aplicado porque no estás en una sala con ese juego; entra en tu sala, elige el mismo juego y baja la copia otra vez');
+   }
+-  setMessage(`Copia completa bajada de la nube: ${configApplied ? 'configuración restaurada' : 'sin configuración que restaurar'}`
++  setMessage(`Copia ${previous ? 'anterior ' : 'completa '}bajada de la nube: ${configApplied ? 'configuración restaurada' : 'sin configuración que restaurar'}`
+     + `${appliedSave ? ', partida aplicada en esta sala' : ''}`
+     + `${appliedStates ? `, ${appliedStates} estado(s) aplicado(s)` : ''}`
+     + `${appliedCoop ? ', estado entre todos aplicado' : ''}.`
+@@ -10231,6 +10238,7 @@
+   $('#exportAllButton')?.addEventListener('click', () => exportAll().catch((e) => setMessage(e.message)));
+   $('#uploadCloudBackupButton')?.addEventListener('click', () => uploadCloudBackup().catch((e) => setMessage(`No se pudo subir tu copia completa: ${e.message}`)));
+   $('#downloadCloudBackupButton')?.addEventListener('click', () => downloadCloudBackup().catch((e) => setMessage(`No se pudo bajar tu copia completa: ${e.message}`)));
++  $('#downloadPreviousCloudBackupButton')?.addEventListener('click', () => downloadCloudBackup('previous').catch((e) => setMessage(`No se pudo bajar tu copia anterior: ${e.message}`)));
+   $('#importAllFile')?.addEventListener('change', async (event) => {
+     const file = event.target.files?.[0];
+     event.target.value = '';
+--- a/public/index.html
++++ b/public/index.html
+@@ -418,8 +418,9 @@
+             <label class="file-picker ghost">Importar todo<input id="importAllFile" type="file" accept=".zip,application/zip"></label>
+             <button id="uploadCloudBackupButton" class="ghost" type="button">Subir copia completa a la nube</button>
+             <button id="downloadCloudBackupButton" class="ghost" type="button">Bajar copia completa de la nube</button>
++            <button id="downloadPreviousCloudBackupButton" class="ghost" type="button">Bajar copia anterior de la nube</button>
+           </div>
+-          <p class="hint">Exportar todo guarda en un solo archivo tu juego, tu partida, tus estados y tu configuración. La copia completa en la nube guarda lo mismo menos el juego (cada uno pone el suyo) en tu cuenta: si un día reinstalas la app, entras con tu cuenta, bajas tu copia y no pierdes nada.</p>
++          <p class="hint">Exportar todo guarda en un solo archivo tu juego, tu partida, tus estados y tu configuración. La copia completa en la nube guarda lo mismo menos el juego (cada uno pone el suyo) en tu cuenta: si un día reinstalas la app, entras con tu cuenta, bajas tu copia y no pierdes nada. Al subir una nueva, la que tenías queda guardada como anterior por si la nueva sale mal.</p>
+           <div id="gameInfo" class="game-info">Todavía no has elegido juego en esta sala.</div>
+           <div id="saveInfo" class="hint"></div>
+         </div>
+--- a/server.mjs
++++ b/server.mjs
+@@ -7,7 +7,7 @@
+ import { makeRoomCode, normalizeUsername, validateCredentials } from './public/logic.mjs';
+ import { renderInviteLanding, sanitizeInviteCode } from './public/landing.mjs';
+ import {
+-  BACKUP_REQUEST_MAX_BYTES, cloudBackupMeta, validateCloudBackup,
++  BACKUP_REQUEST_MAX_BYTES, cloudBackupMeta, cloudBackupSlot, validateCloudBackup,
+ } from './public/cloud-backup.mjs';
+ 
+ const ROOT = fileURLToPath(new URL('.', import.meta.url));
+@@ -141,21 +141,42 @@
+   const digest = createHash('sha256').update(String(userId)).digest('hex');
+   return join(BACKUPS_DIR, `${digest}.json`);
+ }
+-function loadCloudBackup(userId) {
++// Actual + anterior (2027-01-01, ok de Yuri): al subir una copia
++// nueva, la que era actual pasa a anterior y solo se conserva esa
++// una anterior. El archivo guarda las dos juntas y se sustituye de
++// forma atómica, así nunca queda una sin la otra a medias. Los
++// archivos antiguos (una sola copia suelta) se leen como actual.
++function loadCloudBackups(userId) {
+   try {
+     const text = readFileSync(backupFilePath(userId), 'utf8');
+-    const backup = JSON.parse(text);
+-    if (!backup || typeof backup !== 'object' || Array.isArray(backup)) return null;
+-    return { backup, size: Buffer.byteLength(text) };
++    const parsed = JSON.parse(text);
++    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
++    const entry = (backup) => (backup && typeof backup === 'object' && !Array.isArray(backup)
++      ? { backup, size: Buffer.byteLength(JSON.stringify(backup)) } : null);
++    if (parsed.format === 'gba-cooplink-backups-v2') {
++      const current = entry(parsed.current);
++      if (!current) return null;
++      return { current, previous: entry(parsed.previous) };
++    }
++    const current = entry(parsed);
++    return current ? { current, previous: null } : null;
+   } catch { return null; }
+ }
++function loadCloudBackup(userId, slot = 'current') {
++  return loadCloudBackups(userId)?.[cloudBackupSlot(slot)] || null;
++}
+ function storeCloudBackup(userId, backup) {
+-  const text = JSON.stringify(backup);
++  const existing = loadCloudBackups(userId);
++  const previous = existing?.current || null;
++  const text = JSON.stringify({
++    format: 'gba-cooplink-backups-v2', current: backup,
++    previous: previous?.backup || null,
++  });
+   const path = backupFilePath(userId);
+   const temp = `${path}.tmp`;
+   writeFileSync(temp, text);
+   renameSync(temp, path); // atómico: nunca queda media copia
+-  return Buffer.byteLength(text);
++  return { size: Buffer.byteLength(JSON.stringify(backup)), previous };
+ }
+ const persistedSaveSigs = new Map();
+ const persistedSavePaths = new Map(); // clave -> ruta que escribimos nosotros
+@@ -1295,29 +1316,41 @@
+   // Copia completa en la nube de TU cuenta: solo la tuya, nunca la
+   // de otro (el archivo va por tu id y la ruta exige tu sesión).
+   if (pathname === '/api/me/backup' && req.method === 'GET') {
+-    const loaded = loadCloudBackup(user.id);
++    const slot = cloudBackupSlot(searchParams.get('slot'));
+     if (searchParams.get('meta') === '1') {
++      const all = loadCloudBackups(user.id);
+       return sendJson(res, 200, {
+-        backup: loaded ? cloudBackupMeta(loaded.backup, loaded.size) : null,
++        backup: all ? cloudBackupMeta(all.current.backup, all.current.size) : null,
++        previous: all?.previous
++          ? cloudBackupMeta(all.previous.backup, all.previous.size) : null,
+       });
+     }
++    const loaded = loadCloudBackup(user.id, slot);
+     if (!loaded) {
+       return sendJson(res, 404, {
+-        error: 'Todavía no tienes ninguna copia completa guardada en la nube.',
+-        code: 'NO_BACKUP',
++        error: slot === 'previous'
++          ? 'Todavía no tienes ninguna copia anterior guardada en la nube.'
++          : 'Todavía no tienes ninguna copia completa guardada en la nube.',
++        code: slot === 'previous' ? 'NO_PREVIOUS_BACKUP' : 'NO_BACKUP',
+       });
+     }
+     return sendJson(res, 200, {
+       backup: loaded.backup,
+       meta: cloudBackupMeta(loaded.backup, loaded.size),
++      slot,
+     });
+   }
+   if (pathname === '/api/me/backup' && req.method === 'PUT') {
+     const { backup, error, status } = validateCloudBackup(body);
+     if (error) return sendJson(res, status || 400, { error });
+     backup.updatedAt = Date.now();
+-    const size = storeCloudBackup(user.id, backup);
+-    return sendJson(res, 200, { ok: true, backup: cloudBackupMeta(backup, size) });
++    const stored = storeCloudBackup(user.id, backup);
++    return sendJson(res, 200, {
++      ok: true,
++      backup: cloudBackupMeta(backup, stored.size),
++      previous: stored.previous
++        ? cloudBackupMeta(stored.previous.backup, stored.previous.size) : null,
++    });
+   }
+   if (pathname === '/api/report' && req.method === 'POST') {
+     // Cada informe crea un registro: cuentan todos, 10 por 10 min y
+--- a/cloudflare/src/index.js
++++ b/cloudflare/src/index.js
+@@ -35,7 +35,7 @@
+ import { APK_BASE64 } from './apk-data.mjs';
+ import { renderInviteLanding } from '../../public/landing.mjs';
+ import {
+-  BACKUP_REQUEST_MAX_BYTES, cloudBackupMeta, validateCloudBackup,
++  BACKUP_REQUEST_MAX_BYTES, cloudBackupMeta, cloudBackupSlot, validateCloudBackup,
+ } from '../../public/cloud-backup.mjs';
+ 
+ const LINK_PROTOCOL_VERSION = 1;
+@@ -542,12 +542,24 @@
+   backupChunkKey(userId, generation, index) {
+     return `backup:v1:${userId}:${generation}:${index}`;
+   }
++  // Actual + anterior (2027-01-01, ok de Yuri): el meta guarda las
++  // dos generaciones; al subir, la actual pasa a anterior y solo se
++  // conserva esa una anterior. El meta antiguo (una sola generación
++  // suelta) se lee como actual, sin anterior.
+   async loadCloudBackupMeta(userId) {
+     const meta = await this.ctx.storage.get(this.backupMetaKey(userId));
+-    return meta && typeof meta === 'object' && meta.generation ? meta : null;
++    if (!meta || typeof meta !== 'object') return null;
++    if (meta.current?.generation) {
++      return {
++        current: meta.current,
++        previous: meta.previous?.generation ? meta.previous : null,
++      };
++    }
++    return meta.generation ? { current: meta, previous: null } : null;
+   }
+-  async loadCloudBackup(userId) {
+-    const meta = await this.loadCloudBackupMeta(userId);
++  async loadCloudBackup(userId, slot = 'current') {
++    const all = await this.loadCloudBackupMeta(userId);
++    const meta = all?.[cloudBackupSlot(slot)];
+     if (!meta) return null;
+     let text = '';
+     for (let i = 0; i < meta.chunks; i += 1) {
+@@ -567,39 +579,35 @@
+     const generation = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+     const chunkChars = 800 * 1024;
+     const chunks = Math.max(1, Math.ceil(text.length / chunkChars));
+-    const previous = await this.loadCloudBackupMeta(userId);
++    const existing = await this.loadCloudBackupMeta(userId);
++    const previous = existing?.current || null;
+     for (let i = 0; i < chunks; i += 1) {
+       await this.ctx.storage.put(
+         this.backupChunkKey(userId, generation, i),
+         text.slice(i * chunkChars, (i + 1) * chunkChars));
+     }
+-    const meta = {
++    const current = {
+       generation, chunks, size,
+       ...cloudBackupMeta(backup, size),
+     };
+-    await this.ctx.storage.put(this.backupMetaKey(userId), meta);
+-    // Barrido de huérfanos: dos subidas simultáneas leían la misma
+-    // generación anterior y la perdedora quedaba para siempre.
++    // El meta se escribe al final: hasta aquí la actual y la
++    // anterior de antes siguen intactas si algo falla a mitad.
++    await this.ctx.storage.put(this.backupMetaKey(userId), { current, previous });
++    // Barrido de huérfanos: todo lo que no sea la actual ni la
++    // anterior (generaciones más viejas o subidas simultáneas
++    // perdedoras) se borra; actual y anterior nunca se tocan.
+     try {
++      const keep = new Set([generation, previous?.generation].filter(Boolean));
+       const listed = await this.ctx.storage.list({
+         prefix: `backup:v1:${userId}:`,
+       });
+       const orphan = [...listed.keys()].filter((key) => key !== this.backupMetaKey(userId)
+-        && !key.startsWith(`backup:v1:${userId}:${generation}:`));
++        && ![...keep].some((gen) => key.startsWith(`backup:v1:${userId}:${gen}:`)));
+       for (let i = 0; i < orphan.length; i += 128) {
+         await this.ctx.storage.delete(orphan.slice(i, i + 128));
+       }
+-    } catch { /* el barrido no rompe la copia ya guardada */ }
+-    if (previous?.generation && previous.generation !== generation) {
+-      const stale = [];
+-      for (let i = 0; i < (previous.chunks || 0); i += 1) {
+-        stale.push(this.backupChunkKey(userId, previous.generation, i));
+-      }
+-      for (let i = 0; i < stale.length; i += 128) {
+-        await this.ctx.storage.delete(stale.slice(i, i + 128));
+-      }
+-    }
+-    return meta;
++    } catch { /* el barrido no rompe las copias ya guardadas */ }
++    return { current, previous };
+   }
+ 
+   async saveDb() {
+@@ -1586,30 +1594,47 @@
+     // Copia completa en la nube de TU cuenta: solo la tuya, nunca la
+     // de otro (la clave lleva tu id y la ruta exige tu sesión).
+     if (pathname === '/api/me/backup' && method === 'GET') {
++      const slot = cloudBackupSlot(searchParams.get('slot'));
+       if (searchParams.get('meta') === '1') {
+-        const meta = await this.loadCloudBackupMeta(user.id);
+-        // El meta guardado ya trae los campos de cloudBackupMeta.
+-        const { generation, chunks, ...publicMeta } = meta || {};
+-        return jsonResponse(200, { backup: meta ? publicMeta : null });
++        const all = await this.loadCloudBackupMeta(user.id);
++        // El meta guardado ya trae los campos de cloudBackupMeta;
++        // fuera generación/trozos, que son internos.
++        const publicMeta = (entry) => {
++          if (!entry) return null;
++          const { generation, chunks, ...rest } = entry;
++          return rest;
++        };
++        return jsonResponse(200, {
++          backup: publicMeta(all?.current),
++          previous: publicMeta(all?.previous),
++        });
+       }
+-      const loaded = await this.loadCloudBackup(user.id);
++      const loaded = await this.loadCloudBackup(user.id, slot);
+       if (!loaded) {
+         return jsonResponse(404, {
+-          error: 'Todavía no tienes ninguna copia completa guardada en la nube.',
+-          code: 'NO_BACKUP',
++          error: slot === 'previous'
++            ? 'Todavía no tienes ninguna copia anterior guardada en la nube.'
++            : 'Todavía no tienes ninguna copia completa guardada en la nube.',
++          code: slot === 'previous' ? 'NO_PREVIOUS_BACKUP' : 'NO_BACKUP',
+         });
+       }
+       return jsonResponse(200, {
+         backup: loaded.backup,
+         meta: cloudBackupMeta(loaded.backup, loaded.meta.size ?? null),
++        slot,
+       });
+     }
+     if (pathname === '/api/me/backup' && method === 'PUT') {
+       const { backup, error, status } = validateCloudBackup(body);
+       if (error) return jsonResponse(status || 400, { error });
+       backup.updatedAt = Date.now();
+-      const meta = await this.storeCloudBackup(user.id, backup);
+-      return jsonResponse(200, { ok: true, backup: cloudBackupMeta(backup, meta.size) });
++      const stored = await this.storeCloudBackup(user.id, backup);
++      const { generation, chunks, ...previousMeta } = stored.previous || {};
++      return jsonResponse(200, {
++        ok: true,
++        backup: cloudBackupMeta(backup, stored.current.size),
++        previous: stored.previous ? previousMeta : null,
++      });
+     }
+     if (pathname === '/api/report' && method === 'POST') {
+       // Cada informe crea un registro: cuentan todos, 10 por 10 min y
+--- a/test/copia-nube.test.mjs
++++ b/test/copia-nube.test.mjs
+@@ -9,7 +9,7 @@
+ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+-import { validateCloudBackup, cloudBackupMeta } from '../public/cloud-backup.mjs';
++import { validateCloudBackup, cloudBackupMeta, cloudBackupSlot } from '../public/cloud-backup.mjs';
+ 
+ const port = 43623;
+ const base = `http://127.0.0.1:${port}`;
+@@ -100,6 +100,13 @@
+   const bajar = await request('/api/me/backup', { token: yuriToken });
+   assert.equal(bajar.status, 404);
+   assert.match(bajar.body.error, /ninguna copia completa/);
++  assert.equal(meta.body.previous, null);
++  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
++  assert.equal(anterior.status, 404);
++  assert.equal(anterior.body.code, 'NO_PREVIOUS_BACKUP');
++  assert.equal(cloudBackupSlot('previous'), 'previous');
++  assert.equal(cloudBackupSlot('otra-cosa'), 'current');
++  assert.equal(cloudBackupSlot(undefined), 'current');
+   const sinSesion = await request('/api/me/backup?meta=1');
+   assert.equal(sinSesion.status, 401);
+ });
+@@ -110,6 +117,7 @@
+   assert.equal(subida.body.backup.gameName, 'Pokémon Quetzal.gba');
+   assert.equal(subida.body.backup.hasSave, true);
+   assert.ok(subida.body.backup.updatedAt > 0);
++  assert.equal(subida.body.previous, null);
+ 
+   const meta = await request('/api/me/backup?meta=1', { token: yuriToken });
+   assert.equal(meta.body.backup.roomCode, 'ABC234');
+@@ -155,11 +163,48 @@
+   assert.equal(bajada.body.backup.configuracion.settings.marca, 7);
+ });
+ 
+-test('sustituir la copia deja solo la nueva', async () => {
++test('subir una nueva guarda la anterior y se puede bajar', async () => {
+   const subida = await put('/api/me/backup', copia(8), yuriToken);
+   assert.equal(subida.status, 200);
++  assert.ok(subida.body.previous.updatedAt > 0);
+   const bajada = await request('/api/me/backup', { token: yuriToken });
+   assert.equal(bajada.body.backup.configuracion.settings.marca, 8);
++  assert.equal(bajada.body.slot, 'current');
++  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
++  assert.equal(anterior.status, 200);
++  assert.equal(anterior.body.slot, 'previous');
++  assert.equal(anterior.body.backup.configuracion.settings.marca, 7);
++  assert.equal(Buffer.from(anterior.body.backup.save.data, 'base64').length, 32768);
++  const meta = await request('/api/me/backup?meta=1', { token: yuriToken });
++  assert.ok(meta.body.backup.updatedAt >= meta.body.previous.updatedAt);
++  assert.equal(meta.body.previous.save, undefined);
++  assert.equal(meta.body.previous.configuracion, undefined);
++});
++
++test('solo se conserva una anterior: la tercera subida descarta la más vieja', async () => {
++  const subida = await put('/api/me/backup', copia(9), yuriToken);
++  assert.equal(subida.status, 200);
++  const bajada = await request('/api/me/backup', { token: yuriToken });
++  assert.equal(bajada.body.backup.configuracion.settings.marca, 9);
++  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
++  assert.equal(anterior.body.backup.configuracion.settings.marca, 8);
++});
++
++test('una subida rechazada no rota actual ni anterior', async () => {
++  const mala = await put('/api/me/backup', { save: { data: '!!!' } }, yuriToken);
++  assert.equal(mala.status, 400);
++  const bajada = await request('/api/me/backup', { token: yuriToken });
++  assert.equal(bajada.body.backup.configuracion.settings.marca, 9);
++  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
++  assert.equal(anterior.body.backup.configuracion.settings.marca, 8);
++});
++
++test('la anterior también es solo de tu cuenta', async () => {
++  // José solo ha subido una copia: no tiene anterior y no ve la de Yuri.
++  const anteriorJose = await request('/api/me/backup?slot=previous', { token: joseToken });
++  assert.equal(anteriorJose.status, 404);
++  const metaJose = await request('/api/me/backup?meta=1', { token: joseToken });
++  assert.equal(metaJose.body.previous, null);
+ });
+ 
+ test('la app tiene los botones y llama a las rutas de la copia', () => {
+@@ -169,8 +214,12 @@
+   assert.ok(html.includes('Subir copia completa a la nube'));
+   assert.ok(html.includes('id="downloadCloudBackupButton"'));
+   assert.ok(html.includes('Bajar copia completa de la nube'));
++  assert.ok(html.includes('id="downloadPreviousCloudBackupButton"'));
++  assert.ok(html.includes('Bajar copia anterior de la nube'));
+   assert.ok(app.includes("api('/api/me/backup', {"));
+   assert.ok(app.includes("api('/api/me/backup?meta=1')"));
++  assert.ok(app.includes("'/api/me/backup?slot=previous'"));
++  assert.ok(app.includes("downloadCloudBackup('previous')"));
+   assert.ok(app.includes('collectConfiguracion()'));
+   assert.ok(app.includes('applyConfiguracion(backup.configuracion)'));
+   // Nunca se aplica partida de otro juego.
+@@ -189,7 +238,10 @@
+   // Troceado por generación en claves propias, nunca en db:v1.
+   assert.ok(cf.includes('backup:v1:${userId}:meta'));
+   assert.ok(cf.includes('backupChunkKey(userId, generation, i)'));
+-  assert.ok(cf.includes('previous.generation !== generation'));
++  assert.ok(cf.includes('previous?.generation'));
++  assert.ok(cf.includes('cloudBackupSlot(searchParams.get'));
++  assert.ok(node.includes('cloudBackupSlot(searchParams.get'));
++  assert.ok(node.includes('gba-cooplink-backups-v2'));
+   assert.ok(!cf.includes('this.db.backup'));
+   // Node: archivo por usuario fuera de db.json.
+   assert.ok(node.includes("join(DATA_DIR, 'backups')"));

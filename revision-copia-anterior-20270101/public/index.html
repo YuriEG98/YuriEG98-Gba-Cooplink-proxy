@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0d">
+  <meta name="description" content="GBA CoopLink: salas privadas para jugar GBA online con un amigo.">
+  <title>GBA CoopLink</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/icon-180.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body style="background:#0b0b0d;color:#f2f0ee">
+  <div id="bootFallback" style="font-family:system-ui,sans-serif;padding:28px 20px;line-height:1.5">
+    <strong style="font-size:1.2rem">GBA CoopLink</strong>
+    <p style="color:#a8a29e">Cargando la aplicación… Si esta pantalla no cambia en unos segundos, pulsa Recargar.</p>
+    <button type="button" onclick="location.reload()" style="background:#7d1a2c;color:#fff;border:0;border-radius:8px;padding:12px 18px;font-weight:650">Recargar</button>
+  </div>
+  <main class="shell">
+    <header class="hero">
+      <img src="/icons/icon-192.png" alt="" width="56" height="56">
+      <div>
+        <h1>GBA CoopLink</h1>
+        <p>GBA cooperativo siempre online, con tu compañero.</p>
+      </div>
+    </header>
+
+    <section id="updateBanner" class="notice update" hidden aria-live="polite">
+      <strong id="updateTitle">Hay una versión nueva</strong>
+      <span id="updateNotes"></span>
+      <p id="updateStatus" class="update-status" role="status" hidden></p>
+      <progress id="updateProgress" class="update-progress" max="100" value="0" hidden></progress>
+      <p class="update-actions">
+        <button id="updateNow" class="primary" type="button" hidden>Actualizar ahora</button>
+        <button id="updateCancel" class="ghost" type="button" hidden>Cancelar descarga</button>
+        <button id="updateLater" class="ghost" type="button">Más tarde</button>
+      </p>
+      <p><a id="updateDownload" class="primary" href="#" download>Descargar e instalar la nueva versión</a></p>
+    </section>
+
+    <div id="peerBanner" class="banner" role="status" hidden></div>
+    <div id="quickBanner" class="banner quick" role="status" hidden></div>
+
+    <!-- ===== Acceso ===== -->
+    <section id="authView" class="card">
+      <div class="tabs" role="tablist" aria-label="Acceso">
+        <button id="loginTab" class="tab active" type="button">Iniciar sesión</button>
+        <button id="registerTab" class="tab" type="button">Crear cuenta</button>
+      </div>
+      <form id="authForm">
+        <label id="displayNameField" hidden>Nombre visible
+          <input id="displayName" autocomplete="name" maxlength="32" placeholder="Yuri">
+        </label>
+        <label>Usuario
+          <input id="username" autocomplete="username" required maxlength="24" placeholder="yuri">
+        </label>
+        <label>Contraseña
+          <input id="password" type="password" autocomplete="current-password" required minlength="8" placeholder="Mínimo 8 caracteres">
+        </label>
+        <button id="authSubmit" class="primary big" type="submit">Entrar</button>
+        <button id="forgotButton" class="ghost" type="button">¿Olvidaste tu contraseña?</button>
+        <button id="diagnosticButtonAuth" class="ghost" type="button">Copiar diagnóstico de conexión</button>
+        <p class="hint">Usa tu nombre de usuario, no tu nombre visible. Las mayúsculas y los espacios al principio o al final del usuario no importan. Con el ojo puedes ver la contraseña que has escrito.</p>
+        <p class="hint">Tu sesión se queda guardada en este móvil: no tendrás que entrar cada vez. Solo se te pedirá si cierras sesión o si la sesión caduca de verdad.</p>
+        <details class="server-details">
+          <summary>Servidor de salas (avanzado)</summary>
+          <label>Servidor
+            <input id="serverUrl" inputmode="url" placeholder="https://gba-cooplink.yurieg98.workers.dev">
+          </label>
+          <p class="hint">Normalmente no hay que tocarlo: el servidor permanente ya viene puesto.</p>
+        </details>
+      </form>
+
+      <form id="recoverForm" hidden>
+        <h2>Recuperar tu contraseña</h2>
+        <p class="hint">Escribe tu usuario, tu código de recuperación (el que guardaste al crear la cuenta) y una contraseña nueva. Al terminar te daremos un código de recuperación nuevo.</p>
+        <label>Usuario
+          <input id="recoverUsername" autocomplete="username" required maxlength="24">
+        </label>
+        <label>Código de recuperación
+          <input id="recoverCode" autocomplete="off" autocapitalize="characters" required placeholder="XXXX-XXXX-XXXX-XXXX">
+        </label>
+        <label>Contraseña nueva
+          <input id="recoverPassword" type="password" autocomplete="new-password" required minlength="8" placeholder="Mínimo 8 caracteres">
+        </label>
+        <button class="primary big" type="submit">Cambiar contraseña</button>
+        <div class="notice">
+          <strong>¿No tienes código de recuperación?</strong>
+          <span>Si tu cuenta es de antes de que existiera esta función, no pasa nada y no pierdes tu cuenta, tus salas ni tus partidas. No crees una cuenta nueva. Pide a Muse que te restablezca la contraseña: dile tu nombre de usuario y la contraseña nueva que quieres, y te la cambia en tu propio servidor. Al entrar, genera tu código de recuperación en Configuración para la próxima vez.</span>
+        </div>
+        <button id="recoverBackButton" class="ghost" type="button">← Volver a iniciar sesión</button>
+      </form>
+    </section>
+
+    <!-- ===== Código de recuperación (se muestra una vez) ===== -->
+    <section id="recoveryCodeView" class="card recovery" hidden>
+      <h2>Guarda tu código de recuperación</h2>
+      <p>Este código es la <strong>única forma</strong> de recuperar tu cuenta si olvidas la contraseña. No hay correo de recuperación.</p>
+      <div id="recoveryCodeValue" class="big-code recovery-code"></div>
+      <p class="hint">Guárdalo en un sitio seguro (una captura, tus notas…). Solo se muestra ahora: si lo pierdes, no podremos enseñártelo otra vez, aunque dentro de la app puedes generar uno nuevo.</p>
+      <div class="actions">
+        <button id="copyRecoveryButton" class="primary" type="button">Copiar código</button>
+        <button id="recoveryDoneButton" class="ghost" type="button">Ya lo he guardado, seguir</button>
+      </div>
+    </section>
+
+    <!-- ===== App ===== -->
+    <section id="appView" hidden>
+      <div class="topbar">
+        <div><strong id="currentViewTitle">Jugar</strong><br><small>Hola, <strong id="currentUser"></strong></small></div>
+        <button id="logoutButton" class="ghost" type="button">Cerrar sesión</button>
+      </div>
+
+      <section id="recoveryHint" class="notice" hidden>
+        <strong>Tu cuenta aún no tiene código de recuperación.</strong>
+        <span>Si olvidas la contraseña no podrás recuperarla. Créalo ahora en Configuración, tarda un momento.</span>
+        <p><button id="recoveryHintButton" class="primary" type="button">Crear mi código de recuperación</button></p>
+      </section>
+
+      <!-- ===== Jugar ===== -->
+      <section id="playView">
+
+        <div id="playEmpty" class="card empty-state">
+          <img src="/icons/icon-192.png" alt="" width="88" height="88">
+          <h2 id="playEmptyTitle">Tu consola está lista</h2>
+          <p id="playEmptyText" class="hint">Entra en una sala con tu compañero y elige tu juego en la Biblioteca para empezar.</p>
+          <div class="actions center">
+            <button class="primary" type="button" data-goto="salas">Ir a mis salas</button>
+            <button class="ghost" type="button" data-goto="biblioteca">Mi biblioteca</button>
+          </div>
+        </div>
+
+        <section class="card game-card" id="gameCard" hidden>
+          <div class="game-head">
+            <div class="game-room">
+              <strong id="playRoomName">Sala</strong>
+              <small><code id="playRoomCode"></code> · <span id="playTimeLabel">0 min jugados</span></small>
+            </div>
+            <span id="emulatorStatus" class="pill">Sin iniciar</span>
+          </div>
+          <p id="playGameInfo" class="hint game-info-line"></p>
+
+          <div class="console-shell" id="consoleShell">
+            <div id="stage" class="stage">
+              <div class="stage-placeholder">
+                <img src="/icons/icon-192.png" alt="" width="80" height="80">
+                <p>Pulsa Iniciar para encender la consola.</p>
+              </div>
+              <div id="nightOverlay" class="night-overlay" hidden></div>
+            </div>
+            <div id="lockOverlay" class="lock-overlay" hidden>
+              <strong>Partida pausada</strong>
+              <span>El emulador está pausado.</span>
+            </div>
+
+            <div class="touch-controls" id="touchControls" aria-label="Controles táctiles">
+              <div class="shoulders">
+                <button type="button" tabindex="-1" data-code="KeyA" class="shoulder">L</button>
+                <button type="button" tabindex="-1" data-code="KeyS" class="shoulder">R</button>
+              </div>
+              <div class="dpad">
+                <button type="button" tabindex="-1" data-code="ArrowUp" class="up" aria-label="Arriba">▲</button>
+                <button type="button" tabindex="-1" data-code="ArrowLeft" class="left" aria-label="Izquierda">◀</button>
+                <button type="button" tabindex="-1" data-code="ArrowRight" class="right" aria-label="Derecha">▶</button>
+                <button type="button" tabindex="-1" data-code="ArrowDown" class="down" aria-label="Abajo">▼</button>
+              </div>
+              <div class="face-buttons">
+                <button type="button" tabindex="-1" data-code="KeyZ" class="b">B</button>
+                <button type="button" tabindex="-1" data-code="KeyX" class="a">A</button>
+              </div>
+              <div class="meta-buttons">
+                <button type="button" tabindex="-1" data-code="ShiftRight">Select</button>
+                <button type="button" tabindex="-1" data-code="Enter">Start</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="toolbar" aria-label="Herramientas rápidas de juego">
+            <button id="startButton" class="primary" type="button" disabled>Iniciar</button>
+            <button id="pauseButton" class="ghost" type="button" disabled>Pausar</button>
+            <button id="stopButton" class="ghost" type="button" disabled>Detener</button>
+            <button id="speedButton" class="ghost" type="button" title="Velocidad del juego">Velocidad x1</button>
+            <button id="rewindButton" class="ghost" type="button" title="Mantén pulsado para rebobinar" disabled>Rebobinar</button>
+            <button id="turboButton" class="ghost" type="button" aria-pressed="false" title="Turbo: mantén A o B y se pulsa solo">Turbo: apagado</button>
+            <button id="fullscreenButton" class="ghost" type="button">Pantalla completa</button>
+            <button id="toolsButton" class="primary" type="button" aria-expanded="false">Herramientas</button>
+          </div>
+          <button id="exitFullscreenButton" class="exit-fullscreen" type="button" hidden>Salir</button>
+          <div id="immersiveTools" class="immersive-tools" aria-label="Turbo y velocidad">
+            <button id="turboButtonFs" type="button" aria-pressed="false">Turbo</button>
+            <button id="speedButtonFs" type="button">Velocidad x1</button>
+            <button id="muteButtonFs" type="button" hidden>Silenciar micrófono</button>
+          </div>
+          <div id="connBar" class="conn-bar"><span id="trafficLight" class="traffic rojo"></span><span id="connText">Conexión: sin comprobar</span><span id="clockCorner" hidden></span></div>
+          <div class="actions"><button id="readyButton" class="primary" type="button">Estoy listo</button><button id="syncPauseButton" class="ghost" type="button">Pausa para los dos</button><button id="connTestButton" class="ghost" type="button">Probar conexión</button></div>
+          <p id="readyState" class="hint"></p><p id="saveReminder" class="hint" role="status"></p>
+          <section class="tool-section" id="coop115Panel">
+            <h3>Cooperativo sincronizado</h3>
+            <p class="hint">Cómo jugar juntos, en orden: <strong>1)</strong> todos con la misma versión y compilación de la app y el mismo archivo de juego exacto (pasáos el archivo tal cual si hace falta; como .gba o como .zip da igual, la huella es del juego de dentro). <strong>2)</strong> Guarda dentro del juego antes de uniros: quien entra arranca desde su partida guardada y tiene que cargarla al entrar. <strong>3)</strong> Pulsa <strong>Iniciar</strong> cuando quieras, aunque estés solo: la sesión queda abierta y quien entre después en la sala se conecta solo al cable, sin pulsar nada y sin esperarse nadie (igual con 2, 3 y 4 jugadores; «listo» no hace falta). <strong>4)</strong> Cuando la app diga «Cooperativo en marcha» en todos los móviles, entrad al cooperativo/2P <strong>dentro del juego</strong> a la vez y en el mismo sitio, con el mismo número de jugadores que estéis en la sesión; el jugador 1 acepta con A. Si uno se va, los demás siguen, y al volver se reconecta solo. Si entras al 2P del juego sin tu compañero en la sesión de la app, saldrá «esperando a jugadores» porque para el juego estás solo.</p>
+            <div id="precheckBox" class="hint" role="status">Pulsa Iniciar con tu compañero en la sala para hacer la comprobación de versión, archivo y ping.</div>
+            <div class="actions">
+              <button id="voiceButton" class="ghost" type="button">Activar voz</button>
+              <button id="muteButton" class="ghost" type="button" hidden>Silenciar mi micrófono</button>
+              <button id="watchButton" class="ghost" type="button">Ver partida (espectador)</button>
+              <button id="diagnosticButton" class="ghost" type="button">Copiar diagnóstico de conexión</button>
+              <button id="diagnosticDownloadButton" class="ghost" type="button">Descargar diagnóstico</button>
+            </div>
+            <div class="actions">
+              <button id="coopSaveStateButton" class="ghost" type="button">Guardar estado entre todos</button>
+              <button id="coopLoadStateButton" class="ghost" type="button">Cargar estado entre todos</button>
+              <button id="resyncButton" class="ghost" type="button">Resincronizar ahora</button>
+              <button id="coopExitButton" class="ghost" type="button">Salir de la espera / detener partida</button>
+            </div>
+            <p id="voiceStatus" class="hint" role="status"></p>
+            <div id="voiceAudios" hidden></div>
+          </section>
+
+          <div id="toolsPanel" class="tools-panel" hidden>
+            <section class="tool-section">
+              <h3>Mensajes rápidos</h3>
+              <p class="hint">Frases hechas para tu compañero, sin chat libre. Solo llegan si está conectado.</p>
+              <div id="quickMessagesPlay" class="quick-grid"></div>
+            </section>
+
+            <section class="tool-section">
+              <h3>Estados guardados</h3>
+              <p class="hint">Guarda el momento exacto y vuelve a él cuando quieras. 5 huecos para esta sala y este juego, solo en este móvil. No sustituyen a la partida normal.</p>
+              <div id="stateSlots" class="state-slots"></div>
+            </section>
+
+            <section class="tool-section">
+              <h3>Trucos</h3>
+              <p class="hint">Códigos GameShark / CodeBreaker para este juego. El código maestro y sus líneas van juntos en el mismo truco, una línea por código. <strong>Ojo: un truco mal puesto puede romper tu partida</strong>; guarda antes dentro del juego.</p>
+              <div id="preparedCheats" class="prepared-cheats" hidden></div>
+              <div id="cheatList" class="cheat-list"></div>
+              <form id="cheatForm">
+                <label>Nombre del truco
+                  <input id="cheatName" maxlength="64" placeholder="Ej.: dinero infinito">
+                </label>
+                <label>Código (una línea por código)
+                  <textarea id="cheatCode" rows="4" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="XXXXXXXX XXXXXXXX"></textarea>
+                </label>
+                <p id="cheatError" class="error-text" role="alert"></p>
+                <button class="primary" type="submit">Añadir truco</button>
+              </form>
+            </section>
+
+            <section class="tool-section">
+              <h3>Captura y grabación</h3>
+              <div class="actions">
+                <button id="screenshotButton" class="ghost" type="button">Captura PNG</button>
+                <button id="shareScreenshotButton" class="ghost" type="button">Compartir captura</button>
+                <button id="recordButton" class="ghost" type="button">Grabar vídeo</button>
+              </div>
+              <p id="recordStatus" class="hint"></p>
+            </section>
+
+            <section class="tool-section"><h3>Copias y seguridad</h3>
+              <div id="backupList" class="hint">Copias automáticas en este móvil.</div>
+              <div class="actions"><button id="backupNowButton" class="ghost" type="button">Hacer copia ahora</button><button id="cloudHistoryButton" class="ghost" type="button">Copias antiguas en la nube</button></div>
+              <div id="cloudHistoryList"></div>
+              <label class="file-picker ghost">Importar estado guardado<input id="importStateFile" type="file" accept=".state,.bin,.zip,application/octet-stream,application/zip"></label>
+              <div class="actions"><button id="exportStateButton" class="ghost" type="button">Exportar estado del hueco 1</button><button id="sharePartnerButton" class="ghost" type="button">Enviar captura a tu compañero</button></div>
+              <img id="partnerScreenshot" alt="Captura de tu compañero" hidden style="max-width:100%">
+            </section>
+            <section class="tool-section">
+              <h3>Tu partida</h3>
+              <p id="cloudStatusPlay" class="hint"></p>
+              <div class="actions">
+                <button id="cloudUploadButton" class="ghost" type="button">Subir partida a la nube</button>
+                <button id="cloudDownloadButton" class="ghost" type="button">Descargar de la nube</button>
+                <button id="downloadSaveButton" class="ghost" type="button">Exportar .sav</button>
+                <label class="file-picker ghost">Importar .sav
+                  <input id="importSaveFile" type="file" accept=".sav,application/octet-stream">
+                </label>
+              </div>
+              <div id="cloudConflict" class="conflict" hidden>
+                <strong>Hay dos versiones distintas de tu partida</strong>
+                <p id="cloudConflictText" class="hint"></p>
+                <div class="actions">
+                  <button id="cloudConflictDownload" class="primary" type="button">Quedarme con la de la nube</button>
+                  <button id="cloudConflictUpload" class="ghost" type="button">Subir la mía y pisar la de la nube</button>
+                  <button id="cloudConflictLater" class="ghost" type="button">Decidir luego</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+      </section>
+
+      <!-- ===== Salas ===== -->
+      <section id="roomsView" hidden>
+        <div class="card">
+          <h2>Tus salas</h2>
+          <div id="roomList" class="room-list"></div>
+          <div class="actions big-actions">
+            <button id="showCreateRoomButton" class="primary big" type="button">Crear sala</button>
+            <button id="showJoinRoomButton" class="ghost big" type="button">Unirse con código</button>
+          </div>
+          <div class="actions">
+            <button id="diagnosticButtonRooms" class="ghost" type="button">Copiar diagnóstico de conexión</button>
+          </div>
+          <p class="hint">Si no te deja entrar en la sala, pulsa el diagnóstico y pégalo en el chat: dice el error exacto de cada ruta al servidor.</p>
+        </div>
+      </section>
+
+      <section id="createRoomView" hidden>
+        <form id="createRoomForm" class="card">
+          <button class="ghost back" type="button" data-goto="salas">← Salas</button>
+          <h2>Crear sala</h2>
+          <label>Nombre de la sala
+            <input id="roomName" maxlength="48" value="Pokémon Quetzal Coop">
+          </label>
+          <label>Jugadores en la sala<select id="createMaxPlayers"><option value="2">2 jugadores</option><option value="3">3 jugadores</option><option value="4">4 jugadores</option></select></label>
+          <p class="hint">Se juega con los que estéis, sin esperar a llenar la sala: quien entre después se conecta solo.</p>
+          <button class="primary big" type="submit">Crear sala privada</button>
+        </form>
+      </section>
+
+      <section id="joinRoomView" hidden>
+        <form id="joinRoomForm" class="card">
+          <button class="ghost back" type="button" data-goto="salas">← Salas</button>
+          <h2>Unirse con código</h2>
+          <label>Código de 6 caracteres
+            <input id="joinCode" required maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="ABC234">
+          </label>
+          <label class="check"><input id="joinSpectator" type="checkbox"><span><strong>Entrar como espectador</strong><br>Ves la partida en directo sin jugar y sin ocupar plaza de jugador.</span></label>
+          <button class="primary big" type="submit">Entrar en la sala</button>
+          <p class="hint">Comparte el código solo con tu compañero. Cada sala admite de 2 a 4 jugadores, según lo que elija quien la crea. También puedes entrar escaneando el QR de su invitación.</p>
+        </form>
+      </section>
+
+      <!-- ===== Mi sala ===== -->
+      <section id="roomView" hidden>
+        <section id="roomCreatedBanner" class="notice room-created" hidden>
+          <strong id="roomCreatedTitle">Sala creada</strong>
+          <span>Pásale este código a tu compañero para que entre:</span>
+          <div class="big-code" id="roomCreatedCode"></div>
+          <div class="actions">
+            <button id="shareCodeButton" class="primary" type="button">Compartir invitación</button>
+            <button id="dismissCreatedButton" class="ghost" type="button">Vale</button>
+          </div>
+        </section>
+        <div class="card">
+          <button id="backButton" class="ghost back" type="button">← Salas</button>
+          <p class="eyebrow">Tu sala · código privado</p>
+          <h2><span id="roomTitle"></span> · <code id="roomCode"></code></h2>
+          <p class="hint" id="roomPlayTime"></p>
+          <button id="goPlayButton" class="primary big" type="button">Ir a jugar</button>
+
+          <h3>Jugadores</h3>
+          <div id="players"></div>
+          <p id="lockStatus" class="status" role="status"></p>
+          <p id="linkStatus" class="status" role="status">Cable link online: sin conectar.</p>
+
+          <h3>Mensajes rápidos</h3>
+          <div id="quickMessagesRoom" class="quick-grid"></div>
+
+          <h3>Objetivo y nota</h3>
+          <label>Objetivo de la sesión<input id="roomGoal" maxlength="160" placeholder="Ej.: llegar al siguiente pueblo"></label>
+          <label>Nota de dónde lo dejasteis<textarea id="roomNote" rows="2" maxlength="240"></textarea></label>
+          <p id="roomNoteInfo" class="hint"></p><img id="lastLeftPhoto" alt="" hidden style="max-width:180px">
+          <div class="actions"><button id="saveGoalNoteButton" class="ghost" type="button">Guardar objetivo y nota</button></div>
+          <p id="togetherStats" class="hint"></p><p id="achievements" class="hint"></p>
+          <h3>Invitar a tu compañero</h3>
+          <p class="hint">Pásale el enlace o enséñale el QR para que entre directo en esta sala.</p>
+          <div class="invite-box">
+            <canvas id="inviteQr" width="264" height="264" aria-label="Código QR de invitación"></canvas>
+            <div>
+              <p class="invite-link" id="inviteLink"></p>
+              <div class="actions">
+                <button id="shareInviteButton" class="primary" type="button">Compartir invitación</button>
+                <button id="copyInviteButton" class="ghost" type="button">Copiar enlace</button>
+                <button id="copyCodeButton" class="ghost" type="button">Copiar código</button>
+              </div>
+            </div>
+          </div>
+
+          <h3>Tu partida en la nube</h3>
+          <p id="cloudStatusRoom" class="hint"></p>
+          <div class="actions">
+            <button id="cloudUploadRoomButton" class="ghost" type="button">Subir mi partida</button>
+            <button id="cloudDownloadRoomButton" class="ghost" type="button">Descargar la de la nube</button>
+          </div>
+
+          <h3>Ajustes de la sala</h3>
+          <label>Jugadores en la sala<select id="editMaxPlayers"><option value="2">2 jugadores</option><option value="3">3 jugadores</option><option value="4">4 jugadores</option></select></label>
+          <label>Nombre de la sala
+            <input id="editRoomName" maxlength="48">
+          </label>
+          <div class="actions">
+            <button id="saveRoomButton" class="ghost" type="button">Guardar cambios</button>
+          </div>
+          <p class="hint" id="editRoomHelp"></p>
+
+          <div class="danger-zone">
+            <button id="pinRoomButton" class="ghost" type="button">Fijar esta sala arriba</button>
+            <button id="changeCodeButton" class="ghost" type="button">Cambiar código de invitación</button>
+            <button id="expelButton" class="danger" type="button">Expulsar al invitado</button>
+            <button id="leaveRoomButton" class="danger" type="button">Salir de esta sala</button>
+            <button id="deleteRoomButton" class="danger" type="button">Borrar esta sala</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Biblioteca ===== -->
+      <section id="libraryView" hidden>
+        <div class="card">
+          <h2>Tu biblioteca</h2>
+          <p class="hint">Tus juegos, guardados en este móvil para elegirlos sin buscar el archivo cada vez. No se suben a ningún sitio: cada jugador usa su propio archivo.</p>
+          <label class="file-picker primary">Añadir un juego (.gba o .zip)
+            <input id="gameFile" type="file" accept=".gba,.zip,application/octet-stream,application/zip">
+          </label>
+          <div id="libraryList" class="library-list"></div>
+          <div class="actions">
+            <button id="exportAllButton" class="ghost" type="button">Exportar todo en un archivo</button>
+            <label class="file-picker ghost">Importar todo<input id="importAllFile" type="file" accept=".zip,application/zip"></label>
+            <button id="uploadCloudBackupButton" class="ghost" type="button">Subir copia completa a la nube</button>
+            <button id="downloadCloudBackupButton" class="ghost" type="button">Bajar copia completa de la nube</button>
+            <button id="downloadPreviousCloudBackupButton" class="ghost" type="button">Bajar copia anterior de la nube</button>
+          </div>
+          <p class="hint">Exportar todo guarda en un solo archivo tu juego, tu partida, tus estados y tu configuración. La copia completa en la nube guarda lo mismo menos el juego (cada uno pone el suyo) en tu cuenta: si un día reinstalas la app, entras con tu cuenta, bajas tu copia y no pierdes nada. Al subir una nueva, la que tenías queda guardada como anterior por si la nueva sale mal.</p>
+          <div id="gameInfo" class="game-info">Todavía no has elegido juego en esta sala.</div>
+          <div id="saveInfo" class="hint"></div>
+        </div>
+      </section>
+
+      <!-- ===== Configuración ===== -->
+      <section id="settingsView" class="card" hidden>
+        <h2>Configuración</h2>
+
+        <h3>Aspecto</h3>
+        <p>Tema de color</p>
+        <div id="themeColors" class="shell-colors" role="radiogroup" aria-label="Tema de color"></div>
+        <label>Color de acento personalizado
+          <input id="setAccentCustom" type="color" value="#a62639">
+        </label>
+        <div class="actions">
+          <button id="accentCustomReset" class="ghost" type="button">Usar el color del tema</button>
+        </div>
+        <p>Icono de la app</p>
+        <div id="appIcons" class="app-icons" role="radiogroup" aria-label="Icono de la app">
+          <button type="button" data-icon="vino"><img src="/icons/icon-192.png" alt="" width="56" height="56"><span>Vino</span></button>
+          <button type="button" data-icon="rojo"><img src="/icons/icon-rojo-512.png" alt="" width="56" height="56"><span>Rojo</span></button>
+          <button type="button" data-icon="grafito"><img src="/icons/icon-grafito-512.png" alt="" width="56" height="56"><span>Grafito</span></button>
+        </div>
+        <p class="hint" id="appIconHint">El icono cambia en la pantalla de inicio del móvil; puede tardar unos segundos en verse.</p>
+
+        <h3>Pantalla y consola</h3>
+        <label>Proporción de la imagen
+          <select id="setAspect">
+            <option value="keep">Mantener proporción (recomendado)</option>
+            <option value="stretch">Estirar a toda la pantalla</option>
+          </select>
+        </label>
+        <label>Aspecto de la imagen
+          <select id="setPixelated">
+            <option value="pixelated">Píxeles nítidos (retro)</option>
+            <option value="smooth">Suavizado</option>
+          </select>
+        </label>
+        <p>Color de la carcasa</p>
+        <div id="shellColors" class="shell-colors" role="radiogroup" aria-label="Color de la carcasa"></div>
+        <label class="check">
+          <input id="setNightFilter" type="checkbox">
+          <span><strong>Filtro nocturno</strong><br>Reduce el brillo y los azules de la pantalla del juego para jugar de noche.</span>
+        </label>
+
+        <h3>Juego</h3>
+        <label>Avance rápido por defecto
+          <select id="setSpeed">
+            <option value="1">x1 (normal)</option>
+            <option value="2">x2</option>
+            <option value="4">x4</option>
+          </select>
+        </label>
+        <label>Velocidad del turbo
+          <select id="setTurboRate">
+            <option value="5">Suave (5 por segundo)</option>
+            <option value="10">Normal (10 por segundo)</option>
+            <option value="15">Rápido (15 por segundo)</option>
+          </select>
+        </label>
+        <label class="check">
+          <input id="setRewind" type="checkbox">
+          <span><strong>Rebobinar</strong><br>Guarda el momento cada segundo para poder volver atrás manteniendo el botón de rebobinar.</span>
+        </label>
+        <label class="check">
+          <input id="setAutoPause" type="checkbox">
+          <span><strong>Pausa automática</strong><br>Al minimizar la app o perder el foco, el juego se pausa y sigue al volver.</span>
+        </label>
+        <label class="check">
+          <input id="setHaptics" type="checkbox">
+          <span><strong>Vibración al pulsar</strong><br>Pequeña vibración al tocar los botones en pantalla.</span>
+        </label>
+
+        <h3>Controles virtuales</h3>
+        <label>Mostrar controles en pantalla
+          <select id="touchControlsMode">
+            <option value="auto">Automático (se ocultan si hay mando físico)</option>
+            <option value="show">Mostrar siempre</option>
+            <option value="hide">Ocultar siempre</option>
+          </select>
+        </label>
+        <label>Tamaño de los botones
+          <input id="setTouchSize" type="range" min="0.8" max="1.3" step="0.05">
+        </label>
+        <label>Transparencia de los botones
+          <input id="setTouchOpacity" type="range" min="0.3" max="1" step="0.05">
+        </label>
+        <p class="hint">Para jugar a lo grande, en Jugar pulsa « Pantalla completa» y gira el móvil. También funciona con teclado: flechas, X = A, Z = B, A/S = L/R, Enter = Start.</p>
+
+        <h3>Sonido</h3>
+        <label class="check">
+          <input id="setSoundOn" type="checkbox">
+          <span><strong>Sonido activado</strong></span>
+        </label>
+        <label>Volumen
+          <input id="setVolume" type="range" min="0" max="1" step="0.05">
+        </label>
+
+        <h3>Mando físico</h3>
+        <div class="gamepad-box">
+          <p id="gamepadStatus" class="status" role="status">Mando: ninguno detectado. Conecta tu mando Bluetooth o USB-C y pulsa cualquier botón.</p>
+          <div class="actions">
+            <button id="remapButton" class="ghost" type="button">Reasignar botones del mando</button>
+            <button id="resetMappingButton" class="ghost" type="button">Restablecer mando</button>
+          </div>
+          <div id="remapList" class="remap-list" hidden></div>
+        </div>
+
+        <h3>Avisos</h3>
+        <p class="hint">Cuando tu compañero entre en la sala o te mande un mensaje rápido verás un aviso dentro de la app. Si activas las notificaciones, también te avisará el móvil aunque estés en otra cosa.</p>
+        <div class="actions">
+          <button id="notifyButton" class="ghost" type="button">Activar notificaciones</button>
+          <button id="notifySettingsButton" class="ghost" type="button" hidden>Abrir ajustes del móvil</button>
+        </div>
+        <p id="notifyStatus" class="hint" role="status"></p>
+        <label class="check">
+          <input id="setKeepAlive" type="checkbox">
+          <span><strong>Avisos con la app en segundo plano</strong></span>
+        </label>
+        <p class="hint">Opcional. Mantiene la app despierta para recibir avisos aunque la minimices o apagues la pantalla, a cambio de una notificación fija de GBA CoopLink mientras esté activado. Si cierras la app del todo, los avisos dejan de llegar hasta que la vuelvas a abrir.</p>
+
+        <h3>Mejoras recientes</h3>
+        <label>Copia automática de la partida<select id="setBackupMinutes"><option value="5">Cada 5 minutos</option><option value="10">Cada 10 minutos</option></select></label>
+        <label>Recordatorio para guardar dentro del juego (se detecta cuando la partida guardada cambia)<select id="setSaveReminder"><option value="0">No avisar</option><option value="10">Cada 10 minutos</option><option value="15">Cada 15 minutos</option><option value="30">Cada 30 minutos</option></select></label>
+        <label class="check"><input id="setBatterySaver" type="checkbox"><span><strong>Ahorro de batería</strong><br>Quita animaciones y transiciones de los menús. No cambia los avisos, la velocidad del juego ni la conexión.</span></label>
+        <label class="check"><input id="setLargeText" type="checkbox"><span><strong>Letras más grandes en menús</strong></span></label>
+        <label class="check"><input id="setDoNotDisturb" type="checkbox"><span><strong>No molestar jugando</strong><br>Esconde avisos hasta pausar.</span></label>
+        <label class="check"><input id="setWifiOnly" type="checkbox"><span><strong>Solo wifi para jugar online</strong><br>Si el móvil dice que estás en datos móviles, se pausan la sala, la presencia y la nube. Con wifi, cable o tipo desconocido no bloquea.</span></label>
+        <label class="check"><input id="setShowClock" type="checkbox"><span><strong>Ver la hora en una esquina</strong></span></label>
+        <label>Tu color en la sala<input id="setPlayerColor" type="color" value="#a62639"></label>
+        <p class="hint">Para mover los botones táctiles: en Jugar pulsa «Mover botones», arrastra cada botón donde te quede cómodo (se guarda al soltarlo) y pulsa «Terminar de mover» al acabar; el modo mover se apaga solo a los 30 segundos o al empezar a jugar, para que los botones vuelvan a pulsar. Tamaño por botón:</p>
+        <div id="touchSizeEach"></div>
+        <div class="actions"><button id="resetTouchLayout" class="ghost" type="button">Restablecer botones táctiles</button></div>
+        <h3>Probar mando</h3><p id="gamepadTest" class="hint">Pulsa botones de tu mando y aquí se verá cuáles responden.</p>
+        <h3>Espacio usado</h3><p id="storageUsed" class="hint">Calculando…</p>
+        <h3>Ayuda y novedades</h3>
+        <details><summary>Qué ha cambiado en la 1.1.5</summary><div id="changelog115"></div></details>
+        <details><summary>Qué cambió en la 1.1.4</summary><div id="changelog114"></div></details>
+        <details><summary>Ayuda en español simple</summary><div id="help114"></div></details>
+        <div class="actions"><button id="cableTestButton" class="ghost" type="button">Probar el cable sin compañero</button><button id="reportButton" class="primary" type="button">Enviar un problema a Muse</button></div>
+        <p id="reportStatus" class="hint" role="status"></p>
+        <h3>Tu cuenta</h3>
+        <p class="hint" id="accountInfo"></p>
+        <form id="changePasswordForm">
+          <label>Contraseña actual
+            <input id="currentPassword" type="password" autocomplete="current-password" required>
+          </label>
+          <label>Contraseña nueva
+            <input id="newPassword" type="password" autocomplete="new-password" required minlength="8" placeholder="Mínimo 8 caracteres">
+          </label>
+          <button class="ghost" type="submit">Cambiar contraseña</button>
+        </form>
+        <form id="recoveryCodeForm">
+          <p class="hint" id="recoveryCodeHelp">Genera un código de recuperación nuevo (el anterior deja de valer). Te lo enseñaremos una sola vez para que lo guardes.</p>
+          <label>Tu contraseña (para confirmar)
+            <input id="recoveryPassword" type="password" autocomplete="current-password" required>
+          </label>
+          <button class="ghost" type="submit" id="recoveryCodeButton">Generar código de recuperación</button>
+        </form>
+        <div class="actions">
+          <button id="logoutButton2" class="danger" type="button">Cerrar sesión</button>
+        </div>
+
+        <h3>Servidor y versión</h3>
+        <label>Servidor de salas
+          <input id="settingsServerUrl" inputmode="url" placeholder="https://gba-cooplink.yurieg98.workers.dev">
+        </label>
+        <p class="hint">Versión de la app: <strong id="settingsVersion"></strong></p>
+        <div class="actions">
+          <button id="checkUpdateButton" class="ghost" type="button">Buscar actualizaciones</button>
+          <button id="diagnosticButtonSettings" class="ghost" type="button">Copiar diagnóstico de conexión</button>
+          <button id="diagnosticDownloadButtonSettings" class="ghost" type="button">Descargar diagnóstico</button>
+        </div>
+        <p class="hint">El diagnóstico funciona con sesión iniciada y sin conexión: comprueba cada ruta al servidor y copia el error exacto de cada una.</p>
+        <p id="updateCheckResult" class="hint" role="status"></p>
+        <p class="hint">Los ajustes se guardan en este móvil y se quedan al cerrar la app.</p>
+      </section>
+
+      <nav id="bottomNav" class="bottom-nav" aria-label="Apartados">
+        <button type="button" data-view="jugar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9h12a4 4 0 0 1 4 4v2a3 3 0 0 1-5.4 1.8L15 15H9l-1.6 1.8A3 3 0 0 1 2 15v-2a4 4 0 0 1 4-4Z"/><path d="M7 12h4M9 10v4"/><circle cx="16" cy="11" r=".6" fill="currentColor"/><circle cx="18" cy="13.5" r=".6" fill="currentColor"/></svg><span>Jugar</span></button>
+        <button type="button" data-view="salas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.6c2.3.2 4 1.6 4.5 4"/></svg><span>Salas</span></button>
+        <button type="button" data-view="biblioteca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H20v13.5H5.5A1.5 1.5 0 0 0 4 19Z"/><path d="M4 19V5.5"/><path d="M20 17.5H5.5A1.5 1.5 0 0 0 4 19a1.5 1.5 0 0 0 1.5 1.5H20Z"/></svg><span>Biblioteca</span></button>
+        <button type="button" data-view="config"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg><span>Configuración</span></button>
+      </nav>
+    </section>
+
+    <p id="message" class="message" role="alert" aria-live="polite"></p>
+    <footer>GBA CoopLink <span id="appVersion"></span> · No incluye juegos ni BIOS. Usa solo archivos que tengas derecho a utilizar.</footer>
+  </main>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
