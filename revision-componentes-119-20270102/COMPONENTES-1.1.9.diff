@@ -1,0 +1,88 @@
+--- a/android/build.sh
++++ b/android/build.sh
+@@ -15,8 +15,8 @@
+ export JAVA_HOME="${JAVA_HOME:-$HOME/workspace/tools/jdk17}"
+ export PATH="$JAVA_HOME/bin:$PATH" # d8/apksigner buscan java en el PATH
+ export ANDROID_HOME="${ANDROID_HOME:-$HOME/workspace/tools/android-sdk}"
+-BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0"
+-ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar"
++BUILD_TOOLS="$ANDROID_HOME/build-tools/37.0.0"
++ANDROID_JAR="$ANDROID_HOME/platforms/android-37.0/android.jar"
+ KEYSTORE="$ANDROID_DIR/YuriEG98.keystore"
+ 
+ # Variante beta (GBA_BETA=1): misma app y funciones, interfaz clásica
+@@ -187,7 +187,7 @@
+   --manifest "$WORK_MANIFEST" \
+   -A "$BUILD_DIR/assets" \
+   --min-sdk-version 26 \
+-  --target-sdk-version 34 \
++  --target-sdk-version 37 \
+   --version-code "$VERSION_CODE" \
+   --version-name "$VERSION_NAME" \
+   "$BUILD_DIR/res.zip"
+--- a/package.json
++++ b/package.json
+@@ -1 +1,14 @@
+-{"description":"Prototipo PWA de salas privadas para GBA cooperativo online.","engines":{"node":">=20"},"name":"gba-cooplink","private":true,"scripts":{"start":"node server.mjs","test":"node --test"},"type":"module","version":"0.1.0"}
+\ No newline at end of file
++{
++  "description": "Prototipo PWA de salas privadas para GBA cooperativo online.",
++  "engines": {
++    "node": ">=22.19.0"
++  },
++  "name": "gba-cooplink",
++  "private": true,
++  "scripts": {
++    "start": "node server.mjs",
++    "test": "node --test"
++  },
++  "type": "module",
++  "version": "1.1.9"
++}
+--- a/cloudflare/package.json
++++ b/cloudflare/package.json
+@@ -1 +1,15 @@
+-{"description":"Servidor GBA CoopLink en Cloudflare Workers + Durable Objects (subdominio gratuito workers.dev).","devDependencies":{"wrangler":"^4.175.0"},"name":"gba-cooplink-cloudflare","private":true,"scripts":{"deploy":"wrangler deploy","dev":"wrangler dev --local --port 8788","test":"node --test test/*.check.mjs"},"type":"module","version":"0.1.0"}
+\ No newline at end of file
++{
++  "description": "Servidor GBA CoopLink en Cloudflare Workers + Durable Objects (subdominio gratuito workers.dev).",
++  "devDependencies": {
++    "wrangler": "^4.177.0"
++  },
++  "name": "gba-cooplink-cloudflare",
++  "private": true,
++  "scripts": {
++    "deploy": "wrangler deploy",
++    "dev": "wrangler dev --local --port 8788",
++    "test": "node --test test/*.check.mjs"
++  },
++  "type": "module",
++  "version": "1.1.9"
++}
+--- a/cloudflare/wrangler.toml
++++ b/cloudflare/wrangler.toml
+@@ -3,7 +3,7 @@
+ # cuenta gratuita de Yuri; ver README.md de esta carpeta).
+ name = "gba-cooplink"
+ main = "src/index.js"
+-compatibility_date = "2025-01-01"
++compatibility_date = "2026-12-17"
+ workers_dev = true
+ 
+ # PWA estática (la misma de ../public) en el mismo origen que la API.
+--- a/deploy/render-proxy/package.json
++++ b/deploy/render-proxy/package.json
+@@ -1 +1,11 @@
+-{"engines":{"node":">=18"},"name":"gba-cooplink-proxy","private":true,"scripts":{"start":"node server.mjs"},"type":"module"}
+\ No newline at end of file
++{
++  "engines": {
++    "node": ">=22.19.0"
++  },
++  "name": "gba-cooplink-proxy",
++  "private": true,
++  "scripts": {
++    "start": "node server.mjs"
++  },
++  "type": "module"
++}

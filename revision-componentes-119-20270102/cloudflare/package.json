@@ -1,0 +1,15 @@
+{
+  "description": "Servidor GBA CoopLink en Cloudflare Workers + Durable Objects (subdominio gratuito workers.dev).",
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  },
+  "name": "gba-cooplink-cloudflare",
+  "private": true,
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev --local --port 8788",
+    "test": "node --test test/*.check.mjs"
+  },
+  "type": "module",
+  "version": "1.1.9"
+}
