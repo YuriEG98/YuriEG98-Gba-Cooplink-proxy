@@ -101,7 +101,7 @@
          </div>
 --- a/server.mjs
 +++ b/server.mjs
-@@ -1,13 +1,13 @@
+@@ -1,13 +1,14 @@
  import { createServer as createHttpServer } from 'node:http';
  import { createServer as createHttpsServer } from 'node:https';
  import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
@@ -113,11 +113,12 @@
  import { renderInviteLanding, sanitizeInviteCode } from './public/landing.mjs';
  import {
 -  BACKUP_REQUEST_MAX_BYTES, cloudBackupMeta, validateCloudBackup,
-+  BACKUP_REQUEST_MAX_BYTES, cloudBackupMeta, cloudBackupSlot, validateCloudBackup,
++  BACKUP_REQUEST_MAX_BYTES, cloudBackupMeta, cloudBackupSlot,
++  isCloudBackupDigest, validateCloudBackup,
  } from './public/cloud-backup.mjs';
  
  const ROOT = fileURLToPath(new URL('.', import.meta.url));
-@@ -141,21 +141,92 @@
+@@ -141,21 +142,118 @@
    const digest = createHash('sha256').update(String(userId)).digest('hex');
    return join(BACKUPS_DIR, `${digest}.json`);
  }
@@ -132,16 +133,36 @@
 +}
 +// Una entrada guardada: { backup, size, digest } verificada, o
 +// { backup: null, corrupt: true } si su huella persistida no cuadra
-+// (revisión ChatGPT 2027-01-01). Las entradas antiguas sin huella
-+// (formatos v1/v2) se aceptan y ganan huella al rotar a anterior.
-+function cloudBackupEntry(raw) {
++// (revisión ChatGPT 2027-01-01). Sin huella solo se aceptan los
++// formatos antiguos conocidos (v1 suelta y v2, que nunca la
++// guardaron) y ganan huella al rotar a anterior; el formato v3 la
++// exige válida (requireDigest), así borrarla o vaciarla en un
++// archivo v3 es corrupción, no compatibilidad (m369). Una huella
++// presente pero malformada es corrupción en cualquier formato.
++function cloudBackupEntry(raw, requireDigest = false) {
 +  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
 +  const wrapped = raw.backup && typeof raw.backup === 'object' && !Array.isArray(raw.backup);
-+  const backup = wrapped ? raw.backup : raw;
-+  const size = Buffer.byteLength(JSON.stringify(backup));
-+  const digest = backupEntryDigest(backup);
-+  if (wrapped && raw.digest && raw.digest !== digest) {
-+    return { backup: null, corrupt: true, size: raw.size ?? size, digest: raw.digest };
++  let backup = wrapped ? raw.backup : raw;
++  let size = Buffer.byteLength(JSON.stringify(backup));
++  let digest = backupEntryDigest(backup);
++  const corrupt = {
++    backup: null, corrupt: true, size: raw.size ?? size, digest: raw.digest,
++  };
++  if (wrapped) {
++    if ('digest' in raw) {
++      if (!isCloudBackupDigest(raw.digest) || raw.digest !== digest) return corrupt;
++    } else if (requireDigest) {
++      return corrupt;
++    }
++  } else if ('digest' in raw) {
++    // Copia suelta v1: nunca llevó huella dentro; si aparece una,
++    // tiene que ser válida y cuadrar con el resto de la copia.
++    const { digest: storedDigest, ...rest } = raw;
++    if (!isCloudBackupDigest(storedDigest)
++        || storedDigest !== backupEntryDigest(rest)) return corrupt;
++    backup = rest;
++    size = Buffer.byteLength(JSON.stringify(backup));
++    digest = storedDigest;
 +  }
 +  return { backup, size, digest };
 +}
@@ -155,9 +176,15 @@
 +    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
 +    if (parsed.format === 'gba-cooplink-backups-v3'
 +        || parsed.format === 'gba-cooplink-backups-v2') {
-+      const current = cloudBackupEntry(parsed.current);
++      // Solo el v2 antiguo puede venir sin huella; el v3 la exige
++      // en actual y anterior (m369).
++      const requireDigest = parsed.format === 'gba-cooplink-backups-v3';
++      const current = cloudBackupEntry(parsed.current, requireDigest);
 +      if (!current) return null;
-+      return { current, previous: cloudBackupEntry(parsed.previous) };
++      return {
++        current,
++        previous: cloudBackupEntry(parsed.previous, requireDigest),
++      };
 +    }
 +    const current = cloudBackupEntry(parsed);
 +    return current ? { current, previous: null } : null;
@@ -219,7 +246,7 @@
  }
  const persistedSaveSigs = new Map();
  const persistedSavePaths = new Map(); // clave -> ruta que escribimos nosotros
-@@ -1295,29 +1366,58 @@
+@@ -1295,29 +1393,58 @@
    // Copia completa en la nube de TU cuenta: solo la tuya, nunca la
    // de otro (el archivo va por tu id y la ruta exige tu sesión).
    if (pathname === '/api/me/backup' && req.method === 'GET') {
@@ -304,7 +331,7 @@
      this.statsSavedAt = new Map(); // sala -> último guardado de estadísticas
      this.ctx.blockConcurrencyWhile(async () => {
        const stored = await this.ctx.storage.get('db:v1');
-@@ -542,64 +544,132 @@
+@@ -542,64 +544,145 @@
    backupChunkKey(userId, generation, index) {
      return `backup:v1:${userId}:${generation}:${index}`;
    }
@@ -315,22 +342,31 @@
    async loadCloudBackupMeta(userId) {
      const meta = await this.ctx.storage.get(this.backupMetaKey(userId));
 -    return meta && typeof meta === 'object' && meta.generation ? meta : null;
+-  }
+-  async loadCloudBackup(userId) {
+-    const meta = await this.loadCloudBackupMeta(userId);
 +    if (!meta || typeof meta !== 'object') return null;
 +    if (meta.current?.generation) {
 +      return {
 +        current: meta.current,
 +        previous: meta.previous?.generation ? meta.previous : null,
++        legacy: false,
 +      };
 +    }
-+    return meta.generation ? { current: meta, previous: null } : null;
-   }
--  async loadCloudBackup(userId) {
--    const meta = await this.loadCloudBackupMeta(userId);
++    // Meta antiguo de una sola generación suelta: es el único
++    // formato que puede venir sin huella (m369).
++    return meta.generation
++      ? { current: meta, previous: null, legacy: true } : null;
++  }
 +  // Lee y verifica una generación: trozos completos, huella
-+  // persistida cuadrando (si la hay; las antiguas no la traen) y
-+  // JSON válido. Si algo falla: { corrupt: true, meta }, nunca se
-+  // entrega como buena (revisión ChatGPT 2027-01-01).
-+  async readCloudBackupEntry(userId, meta) {
++  // persistida cuadrando y JSON válido. Sin huella solo vale el
++  // meta antiguo suelto; el meta nuevo {current,previous} la exige
++  // válida (requireDigest), así borrarla o vaciarla es corrupción,
++  // no compatibilidad. Una huella presente pero malformada es
++  // corrupción en cualquier formato (m369). Si algo falla:
++  // { corrupt: true, meta }, nunca se entrega como buena
++  // (revisión ChatGPT 2027-01-01).
++  async readCloudBackupEntry(userId, meta, requireDigest = false) {
      if (!meta) return null;
      let text = '';
      for (let i = 0; i < meta.chunks; i += 1) {
@@ -340,8 +376,12 @@
 +      if (typeof chunk !== 'string') return { corrupt: true, meta };
        text += chunk;
      }
-+    if (isCloudBackupDigest(meta.digest)
-+        && await cloudBackupDigest(text) !== meta.digest) {
++    if ('digest' in meta) {
++      if (!isCloudBackupDigest(meta.digest)
++          || await cloudBackupDigest(text) !== meta.digest) {
++        return { corrupt: true, meta };
++      }
++    } else if (requireDigest) {
 +      return { corrupt: true, meta };
 +    }
      try {
@@ -356,7 +396,7 @@
 +    const all = await this.loadCloudBackupMeta(userId);
 +    const meta = all?.[cloudBackupSlot(slot)];
 +    if (!meta) return null;
-+    return this.readCloudBackupEntry(userId, meta);
++    return this.readCloudBackupEntry(userId, meta, !all.legacy);
    }
 +  // Candado por cuenta: dos PUT simultáneos de la misma cuenta se
 +  // hacen uno tras otro, nunca entrelazados (sin esto, el barrido
@@ -392,7 +432,8 @@
 +    // gana huella persistida si era antigua y no la traía.
 +    let previous = null;
 +    if (existing?.current) {
-+      const currentEntry = await this.readCloudBackupEntry(userId, existing.current);
++      const currentEntry = await this.readCloudBackupEntry(
++        userId, existing.current, !existing.legacy);
 +      if (!currentEntry.corrupt) {
 +        previous = {
 +          ...existing.current,
@@ -402,9 +443,7 @@
 +      } else {
 +        previous = existing.previous || null;
 +      }
-     }
--    const meta = {
--      generation, chunks, size,
++    }
 +    const writtenKeys = [];
 +    try {
 +      for (let i = 0; i < chunks; i += 1) {
@@ -417,14 +456,16 @@
 +      // huella debe cuadrar; si no, no se toca el meta y actual y
 +      // anterior de antes quedan intactas.
 +      const check = await this.readCloudBackupEntry(
-+        userId, { generation, chunks, digest });
++        userId, { generation, chunks, digest }, true);
 +      if (check.corrupt) throw new Error('La copia escrita no verifica su huella.');
 +    } catch (error) {
 +      // Publicación segura ante fallos: fuera los trozos a medias
 +      // de esta generación; el meta nunca se escribió.
 +      try { await this.ctx.storage.delete(writtenKeys); } catch { /* barrido futuro */ }
 +      throw error;
-+    }
+     }
+-    const meta = {
+-      generation, chunks, size,
 +    const current = {
 +      generation, chunks, size, digest,
        ...cloudBackupMeta(backup, size),
@@ -466,7 +507,7 @@
    }
  
    async saveDb() {
-@@ -1586,30 +1656,63 @@
+@@ -1586,30 +1669,68 @@
      // Copia completa en la nube de TU cuenta: solo la tuya, nunca la
      // de otro (la clave lleva tu id y la ruta exige tu sesión).
      if (pathname === '/api/me/backup' && method === 'GET') {
@@ -478,15 +519,20 @@
 -        return jsonResponse(200, { backup: meta ? publicMeta : null });
 +        const all = await this.loadCloudBackupMeta(user.id);
 +        // El meta guardado ya trae los campos de cloudBackupMeta;
-+        // fuera generación/trozos, que son internos.
-+        const publicMeta = (entry) => {
++        // fuera generación/trozos/huella, que son internos. Una
++        // copia corrupta no se lista como disponible (igual que en
++        // Node): se verifican trozos y huella antes de enseñarla.
++        const publicMeta = async (entry) => {
 +          if (!entry) return null;
++          const loaded = await this.readCloudBackupEntry(
++            user.id, entry, !all.legacy);
++          if (!loaded || loaded.corrupt) return null;
 +          const { generation, chunks, digest, ...rest } = entry;
 +          return rest;
 +        };
 +        return jsonResponse(200, {
-+          backup: publicMeta(all?.current),
-+          previous: publicMeta(all?.previous),
++          backup: await publicMeta(all?.current),
++          previous: await publicMeta(all?.previous),
 +        });
 +      }
 +      const loaded = await this.loadCloudBackup(user.id, slot);
@@ -643,7 +689,7 @@
    assert.ok(app.includes('collectConfiguracion()'));
    assert.ok(app.includes('applyConfiguracion(backup.configuracion)'));
    // Nunca se aplica partida de otro juego.
-@@ -189,8 +242,120 @@
+@@ -189,8 +242,244 @@
    // Troceado por generación en claves propias, nunca en db:v1.
    assert.ok(cf.includes('backup:v1:${userId}:meta'));
    assert.ok(cf.includes('backupChunkKey(userId, generation, i)'));
@@ -765,18 +811,144 @@
 +  assert.ok(cf.includes("'BACKUP_CORRUPT'"));
 +  assert.ok(cf.includes('crypto.randomUUID()'));
 +});
++
++// --- Corrección m369 (ChatGPT, 2027-01-02): sin huella solo valen
++// los formatos antiguos conocidos (v1 suelta, v2); el v3 la exige
++// válida y una huella presente malformada es corrupción siempre.
++// Estado al llegar aquí: Yuri actual=12, anterior=10 u 11.
++
++test('m369 Node: v3 sin huella en la actual es corrupta y la anterior restaura', async () => {
++  const { path, parsed } = backupFileOnDisk();
++  const marcaAnterior = parsed.previous.backup.configuracion.settings.marca;
++  const original = JSON.stringify(parsed);
++  delete parsed.current.digest;
++  writeFileSync(path, JSON.stringify(parsed));
++  const actual = await request('/api/me/backup', { token: yuriToken });
++  assert.equal(actual.status, 500);
++  assert.equal(actual.body.code, 'BACKUP_CORRUPT');
++  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
++  assert.equal(anterior.status, 200);
++  assert.equal(anterior.body.backup.configuracion.settings.marca, marcaAnterior);
++  const meta = await request('/api/me/backup?meta=1', { token: yuriToken });
++  assert.equal(meta.body.backup, null);
++  assert.ok(meta.body.previous);
++  // Restaurar el archivo bueno para las siguientes pruebas.
++  writeFileSync(path, original);
++  const restaurada = await request('/api/me/backup', { token: yuriToken });
++  assert.equal(restaurada.status, 200);
++  assert.equal(restaurada.body.backup.configuracion.settings.marca, 12);
++});
++
++test('m369 Node: v3 con huella malformada o vacía es corrupta', async () => {
++  const { path, parsed } = backupFileOnDisk();
++  const marcaAnterior = parsed.previous.backup.configuracion.settings.marca;
++  const original = JSON.stringify(parsed);
++  for (const mala of ['no-es-huella', '']) {
++    const danado = JSON.parse(original);
++    danado.current.digest = mala;
++    writeFileSync(path, JSON.stringify(danado));
++    const actual = await request('/api/me/backup', { token: yuriToken });
++    assert.equal(actual.status, 500, `huella ${JSON.stringify(mala)}`);
++    assert.equal(actual.body.code, 'BACKUP_CORRUPT');
++    const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
++    assert.equal(anterior.status, 200);
++    assert.equal(anterior.body.backup.configuracion.settings.marca, marcaAnterior);
++  }
++  writeFileSync(path, original);
++});
++
++test('m369 Node: v2 sin huella se acepta y gana huella al rotar', async () => {
++  const { path, parsed } = backupFileOnDisk();
++  const marcaAnterior = parsed.previous.backup.configuracion.settings.marca;
++  // Archivo antiguo v2: actual+anterior sin huella en ninguna.
++  writeFileSync(path, JSON.stringify({
++    format: 'gba-cooplink-backups-v2',
++    current: { backup: parsed.current.backup, size: parsed.current.size },
++    previous: { backup: parsed.previous.backup, size: parsed.previous.size },
++  }));
++  const actual = await request('/api/me/backup', { token: yuriToken });
++  assert.equal(actual.status, 200);
++  assert.equal(actual.body.backup.configuracion.settings.marca, 12);
++  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
++  assert.equal(anterior.status, 200);
++  assert.equal(anterior.body.backup.configuracion.settings.marca, marcaAnterior);
++  // Al subir, la v2 rota a anterior ya en v3 y con huella válida.
++  const subida = await put('/api/me/backup', copia(13), yuriToken);
++  assert.equal(subida.status, 200);
++  const enDisco = JSON.parse(readFileSync(path, 'utf8'));
++  assert.equal(enDisco.format, 'gba-cooplink-backups-v3');
++  assert.equal(enDisco.previous.backup.configuracion.settings.marca, 12);
++  assert.equal(enDisco.previous.digest, digestOf(enDisco.previous.backup));
++  assert.equal(enDisco.current.digest, digestOf(enDisco.current.backup));
++});
++
++test('m369 Node: huella malformada en formato antiguo también es corrupta', async () => {
++  const { path, parsed } = backupFileOnDisk();
++  // Estado: actual=13, anterior=12 (v3). Se reescribe como v2 con
++  // huella presente pero malformada en la actual: no vale como
++  // compatibilidad antigua.
++  writeFileSync(path, JSON.stringify({
++    format: 'gba-cooplink-backups-v2',
++    current: {
++      backup: parsed.current.backup, size: parsed.current.size, digest: 'xyz',
++    },
++    previous: { backup: parsed.previous.backup, size: parsed.previous.size },
++  }));
++  const actual = await request('/api/me/backup', { token: yuriToken });
++  assert.equal(actual.status, 500);
++  assert.equal(actual.body.code, 'BACKUP_CORRUPT');
++  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
++  assert.equal(anterior.status, 200);
++  assert.equal(anterior.body.backup.configuracion.settings.marca, 12);
++  // Copia suelta v1 con huella malformada dentro: corrupta igual.
++  writeFileSync(path, JSON.stringify({ ...parsed.current.backup, digest: 'xyz' }));
++  const sueltaMala = await request('/api/me/backup', { token: yuriToken });
++  assert.equal(sueltaMala.status, 500);
++  assert.equal(sueltaMala.body.code, 'BACKUP_CORRUPT');
++  // Copia suelta v1 sin huella (la de producción antigua): se
++  // acepta como actual y gana huella al rotar a anterior.
++  writeFileSync(path, JSON.stringify(parsed.current.backup));
++  const suelta = await request('/api/me/backup', { token: yuriToken });
++  assert.equal(suelta.status, 200);
++  assert.equal(suelta.body.backup.configuracion.settings.marca, 13);
++  const subida = await put('/api/me/backup', copia(14), yuriToken);
++  assert.equal(subida.status, 200);
++  const enDisco = JSON.parse(readFileSync(path, 'utf8'));
++  assert.equal(enDisco.format, 'gba-cooplink-backups-v3');
++  assert.equal(enDisco.previous.backup.configuracion.settings.marca, 13);
++  assert.equal(enDisco.previous.digest, digestOf(enDisco.previous.backup));
++});
++
++test('m369 Node: v3 sin huella en la anterior es corrupta y la actual baja', async () => {
++  const { path, parsed } = backupFileOnDisk();
++  // Estado: actual=14, anterior=13 (v3). Sin huella en la anterior
++  // también es corrupción: el v3 la exige en las dos entradas.
++  delete parsed.previous.digest;
++  writeFileSync(path, JSON.stringify(parsed));
++  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
++  assert.equal(anterior.status, 500);
++  assert.equal(anterior.body.code, 'BACKUP_CORRUPT');
++  const actual = await request('/api/me/backup', { token: yuriToken });
++  assert.equal(actual.status, 200);
++  assert.equal(actual.body.backup.configuracion.settings.marca, 14);
++  const meta = await request('/api/me/backup?meta=1', { token: yuriToken });
++  assert.ok(meta.body.backup);
++  assert.equal(meta.body.previous, null);
++});
 --- a/cloudflare/test/copia-nube.check.mjs
 +++ b/cloudflare/test/copia-nube.check.mjs
-@@ -0,0 +1,120 @@
+@@ -0,0 +1,333 @@
 +// Copia completa actual+anterior en Cloudflare local (wrangler dev
-+// --local, sin cuenta): rotación, restauración de la anterior y dos
++// --local, sin cuenta): rotación, restauración de la anterior, dos
 +// PUT simultáneos de la misma cuenta (candado por cuenta, revisión
-+// ChatGPT 2027-01-01). La corrupción de trozos se verifica en Node
-+// y por fuente; aquí el almacenamiento del DO no se toca desde fuera.
++// ChatGPT 2027-01-01) y corrupción en ejecución (m369): se para
++// wrangler, se toca el almacenamiento local del Durable Object en
++// el directorio temporal de persistencia (sqlite de miniflare, sin
++// datos reales) y se rearranca contra el mismo directorio.
 +import test, { before, after } from 'node:test';
 +import assert from 'node:assert/strict';
 +import { spawn } from 'node:child_process';
-+import { mkdtempSync, rmSync } from 'node:fs';
++import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 +import { tmpdir } from 'node:os';
 +import { join } from 'node:path';
 +
@@ -811,8 +983,7 @@
 +  method: 'PUT', auth: token, body: JSON.stringify(body),
 +});
 +
-+before(async () => {
-+  persistDir = mkdtempSync(join(tmpdir(), 'gba-cooplink-cf-copia-'));
++async function startWrangler() {
 +  child = spawn(join(new URL('..', import.meta.url).pathname, 'node_modules', '.bin', 'wrangler'),
 +    ['dev', '--local', '--port', String(port),
 +      '--persist-to', persistDir, '--inspector-port', '19290',
@@ -828,12 +999,29 @@
 +  for (let attempt = 0; attempt < 150; attempt++) {
 +    try {
 +      const response = await fetch(`${base}/api/health`);
-+      if (response.ok) break;
++      if (response.ok) return;
 +    } catch {}
 +    if (child.exitCode !== null) throw new Error(`wrangler dev murió:\n${output}`);
 +    await new Promise((resolve) => setTimeout(resolve, 200));
 +    if (attempt === 149) throw new Error(`wrangler dev no arrancó:\n${output}`);
 +  }
++}
++
++async function stopWrangler() {
++  if (!child || child.exitCode !== null) return;
++  const exited = new Promise((resolve) => child.once('exit', resolve));
++  try { process.kill(-child.pid, 'SIGTERM'); } catch { child.kill('SIGTERM'); }
++  await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5000))]);
++  if (child.exitCode === null) {
++    try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
++    await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5000))]);
++  }
++  child = null;
++}
++
++before(async () => {
++  persistDir = mkdtempSync(join(tmpdir(), 'gba-cooplink-cf-copia-'));
++  await startWrangler();
 +  const registro = await request('/api/register', {
 +    method: 'POST',
 +    body: JSON.stringify({ username: 'yurieg98', password: 'clave-yuri-123' }),
@@ -843,14 +1031,7 @@
 +});
 +
 +after(async () => {
-+  if (child && child.exitCode === null) {
-+    const exited = new Promise((resolve) => child.once('exit', resolve));
-+    try { process.kill(-child.pid, 'SIGTERM'); } catch { child.kill('SIGTERM'); }
-+    await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5000))]);
-+    if (child.exitCode === null) {
-+      try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
-+    }
-+  }
++  await stopWrangler();
 +  if (persistDir) rmSync(persistDir, { recursive: true, force: true });
 +});
 +
@@ -887,4 +1068,206 @@
 +  assert.deepEqual(marcas, [10, 11]);
 +  assert.equal(Buffer.from(actual.body.backup.save.data, 'base64').length, 32768);
 +  assert.equal(Buffer.from(anterior.body.backup.save.data, 'base64').length, 32768);
++});
++
++// --- Corrupción en ejecución (m369) ---
++// Miniflare guarda el almacenamiento del DO en un sqlite dentro de
++// persistDir/v3/do/<clase>/<id>.sqlite, tabla _cf_KV, con los
++// valores en serialización V8 (cabecera FF 0F; cadenas como
++// 22 <longitud> <utf8>; objetos como 6F pares… 7B <nº pares>).
++// Con wrangler parado se edita ese archivo temporal y se rearranca:
++// es el mismo camino de lectura que en producción, sin datos reales.
++// Si el formato interno cambiara, las aserciones de patrón fallan en
++// voz alta en vez de dar la corrupción por probada sin probarla.
++const DIGEST_PAIR = Buffer.concat([
++  Buffer.from([0x22, 0x06]), Buffer.from('digest'), Buffer.from([0x22, 0x40]),
++]);
++
++function doDatabasePath() {
++  const doDir = join(persistDir, 'v3', 'do');
++  const found = [];
++  for (const cls of readdirSync(doDir)) {
++    for (const file of readdirSync(join(doDir, cls))) {
++      if (file.endsWith('.sqlite') && file !== 'metadata.sqlite') {
++        found.push(join(doDir, cls, file));
++      }
++    }
++  }
++  assert.equal(found.length, 1, `sqlite del DO: ${found.join(', ')}`);
++  return found[0];
++}
++
++// Abre el sqlite del DO (wrangler parado), deja que `edit` toque las
++// filas backup:* y guarda los cambios. Devuelve false si este Node
++// no trae node:sqlite (llegó en 22.5; el servidor vale desde 20).
++async function editDoStorage(edit) {
++  let DatabaseSync;
++  try {
++    ({ DatabaseSync } = await import('node:sqlite'));
++  } catch { return false; }
++  const db = new DatabaseSync(doDatabasePath());
++  try {
++    const rows = db.prepare(
++      "SELECT key, value FROM _cf_KV WHERE key LIKE 'backup:%'").all()
++      .map((row) => ({ key: row.key, value: Buffer.from(row.value) }));
++    const meta = rows.find((row) => row.key.endsWith(':meta'));
++    assert.ok(meta, 'sin meta de copia en el DO local');
++    assert.equal(meta.value[0], 0xff, 'formato interno del DO cambiado');
++    const update = db.prepare('UPDATE _cf_KV SET value = ? WHERE key = ?');
++    edit({
++      rows,
++      meta,
++      save: (key, value) => update.run(value, key),
++    });
++  } finally {
++    db.close();
++  }
++  return true;
++}
++
++// Generación de la actual: primera «generation» del meta nuevo.
++function currentGeneration(metaValue) {
++  const at = metaValue.indexOf('generation');
++  assert.ok(at > 0 && metaValue[at + 10] === 0x22, 'meta sin generation');
++  const length = metaValue[at + 11];
++  return metaValue.subarray(at + 12, at + 12 + length).toString();
++}
++
++function withoutCurrentDigest(metaValue) {
++  const at = metaValue.indexOf(DIGEST_PAIR);
++  assert.ok(at > 0, 'meta sin par digest');
++  const out = Buffer.concat([
++    metaValue.subarray(0, at),
++    metaValue.subarray(at + DIGEST_PAIR.length + 64),
++  ]);
++  // El objeto current cierra con 7B <pares> justo antes de la
++  // clave «previous»: un par menos tras quitar la huella.
++  const previousKey = Buffer.concat([
++    Buffer.from([0x22, 0x08]), Buffer.from('previous')]);
++  const keyAt = out.indexOf(previousKey);
++  assert.ok(keyAt > 2 && out[keyAt - 2] === 0x7b, 'cierre de current no hallado');
++  out[keyAt - 1] -= 1;
++  return out;
++}
++
++function withBadCurrentDigest(metaValue) {
++  const at = metaValue.indexOf(DIGEST_PAIR);
++  assert.ok(at > 0, 'meta sin par digest');
++  const out = Buffer.from(metaValue);
++  out.fill(0x7a, at + DIGEST_PAIR.length, at + DIGEST_PAIR.length + 64); // 'z'×64
++  return out;
++}
++
++// Meta antiguo suelto: solo el objeto current, sin huella.
++function legacyMeta(metaValue) {
++  const currentKey = Buffer.concat([
++    Buffer.from([0x22, 0x07]), Buffer.from('current')]);
++  const keyAt = metaValue.indexOf(currentKey);
++  assert.ok(keyAt > 0, 'meta sin clave current');
++  const objectAt = keyAt + currentKey.length;
++  assert.equal(metaValue[objectAt], 0x6f, 'current no es objeto');
++  const previousKey = Buffer.concat([
++    Buffer.from([0x22, 0x08]), Buffer.from('previous')]);
++  const previousAt = metaValue.indexOf(previousKey);
++  assert.ok(previousAt > objectAt, 'meta sin clave previous');
++  // FF 0F + objeto current tal cual (cierra con 7B <pares>).
++  const legacy = Buffer.concat([
++    Buffer.from([0xff, 0x0f]),
++    metaValue.subarray(objectAt, previousAt),
++  ]);
++  return withoutCurrentDigestLegacy(legacy);
++}
++
++function withoutCurrentDigestLegacy(metaValue) {
++  const at = metaValue.indexOf(DIGEST_PAIR);
++  assert.ok(at > 0, 'meta antiguo sin par digest que quitar');
++  const out = Buffer.concat([
++    metaValue.subarray(0, at),
++    metaValue.subarray(at + DIGEST_PAIR.length + 64),
++  ]);
++  assert.equal(out[out.length - 2], 0x7b, 'cierre del meta antiguo no hallado');
++  out[out.length - 1] -= 1;
++  return out;
++}
++
++async function expectCorruptCurrentRestoresPrevious(marcaAnterior) {
++  const actual = await request('/api/me/backup', { auth: token });
++  assert.equal(actual.status, 500, JSON.stringify(actual.body));
++  assert.equal(actual.body.code, 'BACKUP_CORRUPT');
++  const anterior = await request('/api/me/backup?slot=previous', { auth: token });
++  assert.equal(anterior.status, 200);
++  assert.equal(anterior.body.backup.configuracion.settings.marca, marcaAnterior);
++  // La corrupta tampoco se lista en metadatos; la anterior sí.
++  const meta = await request('/api/me/backup?meta=1', { auth: token });
++  assert.equal(meta.body.backup, null);
++  assert.ok(meta.body.previous);
++}
++
++test('Cloudflare m369: corrupción del DO en ejecución y restauración', async (t) => {
++  // Estado conocido: actual=21, anterior=20.
++  assert.equal((await put(copia(20))).status, 200);
++  assert.equal((await put(copia(21))).status, 200);
++
++  // 1) Trozo de la actual dañado (un dígito de la marca): la
++  // huella deja de cuadrar, no se entrega y la anterior restaura;
++  // subir una nueva no rota la corrupta sobre la anterior buena.
++  await stopWrangler();
++  const edited = await editDoStorage(({ rows, meta, save }) => {
++    const generation = currentGeneration(meta.value);
++    const chunk = rows.find((row) => row.key.includes(`:${generation}:`));
++    assert.ok(chunk, 'sin trozo de la actual en el DO local');
++    const at = chunk.value.indexOf('"marca":21');
++    assert.ok(at > 0, 'marca no hallada en el trozo');
++    const damaged = Buffer.from(chunk.value);
++    damaged[at + 9] = '9'.charCodeAt(0); // 21 -> 29 sin tocar la huella
++    save(chunk.key, damaged);
++  });
++  if (!edited) {
++    await startWrangler();
++    t.skip('node:sqlite no disponible en este Node; corrupción del DO sin ejecutar');
++    return;
++  }
++  await startWrangler();
++  await expectCorruptCurrentRestoresPrevious(20);
++  assert.equal((await put(copia(22))).status, 200);
++  const trasSubir = await request('/api/me/backup?slot=previous', { auth: token });
++  assert.equal(trasSubir.body.backup.configuracion.settings.marca, 20);
++
++  // 2) Huella eliminada del meta nuevo {current,previous}: es
++  // corrupción, no compatibilidad antigua (m369).
++  await stopWrangler();
++  await editDoStorage(({ meta, save }) => {
++    save(meta.key, withoutCurrentDigest(meta.value));
++  });
++  await startWrangler();
++  await expectCorruptCurrentRestoresPrevious(20);
++  assert.equal((await put(copia(23))).status, 200);
++  const trasSinHuella = await request('/api/me/backup?slot=previous', { auth: token });
++  assert.equal(trasSinHuella.body.backup.configuracion.settings.marca, 20);
++
++  // 3) Huella presente pero malformada en el meta nuevo: corrupta.
++  await stopWrangler();
++  await editDoStorage(({ meta, save }) => {
++    save(meta.key, withBadCurrentDigest(meta.value));
++  });
++  await startWrangler();
++  await expectCorruptCurrentRestoresPrevious(20);
++  assert.equal((await put(copia(24))).status, 200);
++
++  // 4) Meta antiguo suelto sin huella: se acepta como actual, sin
++  // anterior, y gana huella al rotar (la anterior baja buena).
++  await stopWrangler();
++  await editDoStorage(({ meta, save }) => {
++    save(meta.key, legacyMeta(meta.value));
++  });
++  await startWrangler();
++  const antigua = await request('/api/me/backup', { auth: token });
++  assert.equal(antigua.status, 200, JSON.stringify(antigua.body));
++  assert.equal(antigua.body.backup.configuracion.settings.marca, 24);
++  const sinAnterior = await request('/api/me/backup?slot=previous', { auth: token });
++  assert.equal(sinAnterior.status, 404);
++  assert.equal((await put(copia(25))).status, 200);
++  const rotada = await request('/api/me/backup?slot=previous', { auth: token });
++  assert.equal(rotada.status, 200);
++  assert.equal(rotada.body.backup.configuracion.settings.marca, 24);
 +});

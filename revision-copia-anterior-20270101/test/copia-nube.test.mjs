@@ -359,3 +359,127 @@ test('publicación segura y candado: fuente Node y Cloudflare', () => {
   assert.ok(cf.includes("'BACKUP_CORRUPT'"));
   assert.ok(cf.includes('crypto.randomUUID()'));
 });
+
+// --- Corrección m369 (ChatGPT, 2027-01-02): sin huella solo valen
+// los formatos antiguos conocidos (v1 suelta, v2); el v3 la exige
+// válida y una huella presente malformada es corrupción siempre.
+// Estado al llegar aquí: Yuri actual=12, anterior=10 u 11.
+
+test('m369 Node: v3 sin huella en la actual es corrupta y la anterior restaura', async () => {
+  const { path, parsed } = backupFileOnDisk();
+  const marcaAnterior = parsed.previous.backup.configuracion.settings.marca;
+  const original = JSON.stringify(parsed);
+  delete parsed.current.digest;
+  writeFileSync(path, JSON.stringify(parsed));
+  const actual = await request('/api/me/backup', { token: yuriToken });
+  assert.equal(actual.status, 500);
+  assert.equal(actual.body.code, 'BACKUP_CORRUPT');
+  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
+  assert.equal(anterior.status, 200);
+  assert.equal(anterior.body.backup.configuracion.settings.marca, marcaAnterior);
+  const meta = await request('/api/me/backup?meta=1', { token: yuriToken });
+  assert.equal(meta.body.backup, null);
+  assert.ok(meta.body.previous);
+  // Restaurar el archivo bueno para las siguientes pruebas.
+  writeFileSync(path, original);
+  const restaurada = await request('/api/me/backup', { token: yuriToken });
+  assert.equal(restaurada.status, 200);
+  assert.equal(restaurada.body.backup.configuracion.settings.marca, 12);
+});
+
+test('m369 Node: v3 con huella malformada o vacía es corrupta', async () => {
+  const { path, parsed } = backupFileOnDisk();
+  const marcaAnterior = parsed.previous.backup.configuracion.settings.marca;
+  const original = JSON.stringify(parsed);
+  for (const mala of ['no-es-huella', '']) {
+    const danado = JSON.parse(original);
+    danado.current.digest = mala;
+    writeFileSync(path, JSON.stringify(danado));
+    const actual = await request('/api/me/backup', { token: yuriToken });
+    assert.equal(actual.status, 500, `huella ${JSON.stringify(mala)}`);
+    assert.equal(actual.body.code, 'BACKUP_CORRUPT');
+    const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
+    assert.equal(anterior.status, 200);
+    assert.equal(anterior.body.backup.configuracion.settings.marca, marcaAnterior);
+  }
+  writeFileSync(path, original);
+});
+
+test('m369 Node: v2 sin huella se acepta y gana huella al rotar', async () => {
+  const { path, parsed } = backupFileOnDisk();
+  const marcaAnterior = parsed.previous.backup.configuracion.settings.marca;
+  // Archivo antiguo v2: actual+anterior sin huella en ninguna.
+  writeFileSync(path, JSON.stringify({
+    format: 'gba-cooplink-backups-v2',
+    current: { backup: parsed.current.backup, size: parsed.current.size },
+    previous: { backup: parsed.previous.backup, size: parsed.previous.size },
+  }));
+  const actual = await request('/api/me/backup', { token: yuriToken });
+  assert.equal(actual.status, 200);
+  assert.equal(actual.body.backup.configuracion.settings.marca, 12);
+  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
+  assert.equal(anterior.status, 200);
+  assert.equal(anterior.body.backup.configuracion.settings.marca, marcaAnterior);
+  // Al subir, la v2 rota a anterior ya en v3 y con huella válida.
+  const subida = await put('/api/me/backup', copia(13), yuriToken);
+  assert.equal(subida.status, 200);
+  const enDisco = JSON.parse(readFileSync(path, 'utf8'));
+  assert.equal(enDisco.format, 'gba-cooplink-backups-v3');
+  assert.equal(enDisco.previous.backup.configuracion.settings.marca, 12);
+  assert.equal(enDisco.previous.digest, digestOf(enDisco.previous.backup));
+  assert.equal(enDisco.current.digest, digestOf(enDisco.current.backup));
+});
+
+test('m369 Node: huella malformada en formato antiguo también es corrupta', async () => {
+  const { path, parsed } = backupFileOnDisk();
+  // Estado: actual=13, anterior=12 (v3). Se reescribe como v2 con
+  // huella presente pero malformada en la actual: no vale como
+  // compatibilidad antigua.
+  writeFileSync(path, JSON.stringify({
+    format: 'gba-cooplink-backups-v2',
+    current: {
+      backup: parsed.current.backup, size: parsed.current.size, digest: 'xyz',
+    },
+    previous: { backup: parsed.previous.backup, size: parsed.previous.size },
+  }));
+  const actual = await request('/api/me/backup', { token: yuriToken });
+  assert.equal(actual.status, 500);
+  assert.equal(actual.body.code, 'BACKUP_CORRUPT');
+  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
+  assert.equal(anterior.status, 200);
+  assert.equal(anterior.body.backup.configuracion.settings.marca, 12);
+  // Copia suelta v1 con huella malformada dentro: corrupta igual.
+  writeFileSync(path, JSON.stringify({ ...parsed.current.backup, digest: 'xyz' }));
+  const sueltaMala = await request('/api/me/backup', { token: yuriToken });
+  assert.equal(sueltaMala.status, 500);
+  assert.equal(sueltaMala.body.code, 'BACKUP_CORRUPT');
+  // Copia suelta v1 sin huella (la de producción antigua): se
+  // acepta como actual y gana huella al rotar a anterior.
+  writeFileSync(path, JSON.stringify(parsed.current.backup));
+  const suelta = await request('/api/me/backup', { token: yuriToken });
+  assert.equal(suelta.status, 200);
+  assert.equal(suelta.body.backup.configuracion.settings.marca, 13);
+  const subida = await put('/api/me/backup', copia(14), yuriToken);
+  assert.equal(subida.status, 200);
+  const enDisco = JSON.parse(readFileSync(path, 'utf8'));
+  assert.equal(enDisco.format, 'gba-cooplink-backups-v3');
+  assert.equal(enDisco.previous.backup.configuracion.settings.marca, 13);
+  assert.equal(enDisco.previous.digest, digestOf(enDisco.previous.backup));
+});
+
+test('m369 Node: v3 sin huella en la anterior es corrupta y la actual baja', async () => {
+  const { path, parsed } = backupFileOnDisk();
+  // Estado: actual=14, anterior=13 (v3). Sin huella en la anterior
+  // también es corrupción: el v3 la exige en las dos entradas.
+  delete parsed.previous.digest;
+  writeFileSync(path, JSON.stringify(parsed));
+  const anterior = await request('/api/me/backup?slot=previous', { token: yuriToken });
+  assert.equal(anterior.status, 500);
+  assert.equal(anterior.body.code, 'BACKUP_CORRUPT');
+  const actual = await request('/api/me/backup', { token: yuriToken });
+  assert.equal(actual.status, 200);
+  assert.equal(actual.body.backup.configuracion.settings.marca, 14);
+  const meta = await request('/api/me/backup?meta=1', { token: yuriToken });
+  assert.ok(meta.body.backup);
+  assert.equal(meta.body.previous, null);
+});

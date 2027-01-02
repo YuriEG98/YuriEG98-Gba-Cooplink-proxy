@@ -555,15 +555,23 @@ export class CoopLinkServer extends DurableObject {
       return {
         current: meta.current,
         previous: meta.previous?.generation ? meta.previous : null,
+        legacy: false,
       };
     }
-    return meta.generation ? { current: meta, previous: null } : null;
+    // Meta antiguo de una sola generación suelta: es el único
+    // formato que puede venir sin huella (m369).
+    return meta.generation
+      ? { current: meta, previous: null, legacy: true } : null;
   }
   // Lee y verifica una generación: trozos completos, huella
-  // persistida cuadrando (si la hay; las antiguas no la traen) y
-  // JSON válido. Si algo falla: { corrupt: true, meta }, nunca se
-  // entrega como buena (revisión ChatGPT 2027-01-01).
-  async readCloudBackupEntry(userId, meta) {
+  // persistida cuadrando y JSON válido. Sin huella solo vale el
+  // meta antiguo suelto; el meta nuevo {current,previous} la exige
+  // válida (requireDigest), así borrarla o vaciarla es corrupción,
+  // no compatibilidad. Una huella presente pero malformada es
+  // corrupción en cualquier formato (m369). Si algo falla:
+  // { corrupt: true, meta }, nunca se entrega como buena
+  // (revisión ChatGPT 2027-01-01).
+  async readCloudBackupEntry(userId, meta, requireDigest = false) {
     if (!meta) return null;
     let text = '';
     for (let i = 0; i < meta.chunks; i += 1) {
@@ -572,8 +580,12 @@ export class CoopLinkServer extends DurableObject {
       if (typeof chunk !== 'string') return { corrupt: true, meta };
       text += chunk;
     }
-    if (isCloudBackupDigest(meta.digest)
-        && await cloudBackupDigest(text) !== meta.digest) {
+    if ('digest' in meta) {
+      if (!isCloudBackupDigest(meta.digest)
+          || await cloudBackupDigest(text) !== meta.digest) {
+        return { corrupt: true, meta };
+      }
+    } else if (requireDigest) {
       return { corrupt: true, meta };
     }
     try {
@@ -586,7 +598,7 @@ export class CoopLinkServer extends DurableObject {
     const all = await this.loadCloudBackupMeta(userId);
     const meta = all?.[cloudBackupSlot(slot)];
     if (!meta) return null;
-    return this.readCloudBackupEntry(userId, meta);
+    return this.readCloudBackupEntry(userId, meta, !all.legacy);
   }
   // Candado por cuenta: dos PUT simultáneos de la misma cuenta se
   // hacen uno tras otro, nunca entrelazados (sin esto, el barrido
@@ -616,7 +628,8 @@ export class CoopLinkServer extends DurableObject {
     // gana huella persistida si era antigua y no la traía.
     let previous = null;
     if (existing?.current) {
-      const currentEntry = await this.readCloudBackupEntry(userId, existing.current);
+      const currentEntry = await this.readCloudBackupEntry(
+        userId, existing.current, !existing.legacy);
       if (!currentEntry.corrupt) {
         previous = {
           ...existing.current,
@@ -639,7 +652,7 @@ export class CoopLinkServer extends DurableObject {
       // huella debe cuadrar; si no, no se toca el meta y actual y
       // anterior de antes quedan intactas.
       const check = await this.readCloudBackupEntry(
-        userId, { generation, chunks, digest });
+        userId, { generation, chunks, digest }, true);
       if (check.corrupt) throw new Error('La copia escrita no verifica su huella.');
     } catch (error) {
       // Publicación segura ante fallos: fuera los trozos a medias
@@ -1660,15 +1673,20 @@ export class CoopLinkServer extends DurableObject {
       if (searchParams.get('meta') === '1') {
         const all = await this.loadCloudBackupMeta(user.id);
         // El meta guardado ya trae los campos de cloudBackupMeta;
-        // fuera generación/trozos, que son internos.
-        const publicMeta = (entry) => {
+        // fuera generación/trozos/huella, que son internos. Una
+        // copia corrupta no se lista como disponible (igual que en
+        // Node): se verifican trozos y huella antes de enseñarla.
+        const publicMeta = async (entry) => {
           if (!entry) return null;
+          const loaded = await this.readCloudBackupEntry(
+            user.id, entry, !all.legacy);
+          if (!loaded || loaded.corrupt) return null;
           const { generation, chunks, digest, ...rest } = entry;
           return rest;
         };
         return jsonResponse(200, {
-          backup: publicMeta(all?.current),
-          previous: publicMeta(all?.previous),
+          backup: await publicMeta(all?.current),
+          previous: await publicMeta(all?.previous),
         });
       }
       const loaded = await this.loadCloudBackup(user.id, slot);

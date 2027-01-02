@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { makeRoomCode, normalizeUsername, validateCredentials } from './public/logic.mjs';
 import { renderInviteLanding, sanitizeInviteCode } from './public/landing.mjs';
 import {
-  BACKUP_REQUEST_MAX_BYTES, cloudBackupMeta, cloudBackupSlot, validateCloudBackup,
+  BACKUP_REQUEST_MAX_BYTES, cloudBackupMeta, cloudBackupSlot,
+  isCloudBackupDigest, validateCloudBackup,
 } from './public/cloud-backup.mjs';
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
@@ -151,16 +152,36 @@ function backupEntryDigest(backup) {
 }
 // Una entrada guardada: { backup, size, digest } verificada, o
 // { backup: null, corrupt: true } si su huella persistida no cuadra
-// (revisión ChatGPT 2027-01-01). Las entradas antiguas sin huella
-// (formatos v1/v2) se aceptan y ganan huella al rotar a anterior.
-function cloudBackupEntry(raw) {
+// (revisión ChatGPT 2027-01-01). Sin huella solo se aceptan los
+// formatos antiguos conocidos (v1 suelta y v2, que nunca la
+// guardaron) y ganan huella al rotar a anterior; el formato v3 la
+// exige válida (requireDigest), así borrarla o vaciarla en un
+// archivo v3 es corrupción, no compatibilidad (m369). Una huella
+// presente pero malformada es corrupción en cualquier formato.
+function cloudBackupEntry(raw, requireDigest = false) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const wrapped = raw.backup && typeof raw.backup === 'object' && !Array.isArray(raw.backup);
-  const backup = wrapped ? raw.backup : raw;
-  const size = Buffer.byteLength(JSON.stringify(backup));
-  const digest = backupEntryDigest(backup);
-  if (wrapped && raw.digest && raw.digest !== digest) {
-    return { backup: null, corrupt: true, size: raw.size ?? size, digest: raw.digest };
+  let backup = wrapped ? raw.backup : raw;
+  let size = Buffer.byteLength(JSON.stringify(backup));
+  let digest = backupEntryDigest(backup);
+  const corrupt = {
+    backup: null, corrupt: true, size: raw.size ?? size, digest: raw.digest,
+  };
+  if (wrapped) {
+    if ('digest' in raw) {
+      if (!isCloudBackupDigest(raw.digest) || raw.digest !== digest) return corrupt;
+    } else if (requireDigest) {
+      return corrupt;
+    }
+  } else if ('digest' in raw) {
+    // Copia suelta v1: nunca llevó huella dentro; si aparece una,
+    // tiene que ser válida y cuadrar con el resto de la copia.
+    const { digest: storedDigest, ...rest } = raw;
+    if (!isCloudBackupDigest(storedDigest)
+        || storedDigest !== backupEntryDigest(rest)) return corrupt;
+    backup = rest;
+    size = Buffer.byteLength(JSON.stringify(backup));
+    digest = storedDigest;
   }
   return { backup, size, digest };
 }
@@ -171,9 +192,15 @@ function loadCloudBackups(userId) {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
     if (parsed.format === 'gba-cooplink-backups-v3'
         || parsed.format === 'gba-cooplink-backups-v2') {
-      const current = cloudBackupEntry(parsed.current);
+      // Solo el v2 antiguo puede venir sin huella; el v3 la exige
+      // en actual y anterior (m369).
+      const requireDigest = parsed.format === 'gba-cooplink-backups-v3';
+      const current = cloudBackupEntry(parsed.current, requireDigest);
       if (!current) return null;
-      return { current, previous: cloudBackupEntry(parsed.previous) };
+      return {
+        current,
+        previous: cloudBackupEntry(parsed.previous, requireDigest),
+      };
     }
     const current = cloudBackupEntry(parsed);
     return current ? { current, previous: null } : null;

@@ -32,7 +32,8 @@ ChatGPT y ok de Amo antes de meterlo en una versión.
   escrito antes de renombrar/escribir el meta) y al leer: si no
   cuadra, esa copia da `500 BACKUP_CORRUPT` y no se entrega como
   buena; la otra (anterior o actual) sigue bajando. Las copias
-  antiguas sin huella se aceptan y la ganan al rotar.
+  antiguas sin huella se aceptan y la ganan al rotar (acotado a
+  los formatos antiguos conocidos en m369, abajo).
 - **Publicación segura ante fallos**: si escribir/verificar falla,
   no se publica nada (Node no renombra; Cloudflare no escribe el
   meta y borra los trozos a medias) y la ruta responde
@@ -48,6 +49,36 @@ ChatGPT y ok de Amo antes de meterlo en una versión.
   subidas, íntegras), corrupción Node (actual dañada rechazada,
   anterior restaura, subir no rota la corrupta), temporal a medias
   sin efecto, y fuente de publicación segura/candado.
+
+## Correcciones de la revisión de ChatGPT (m369, 2027-01-02)
+
+- **Sin huella solo en formatos antiguos conocidos**: antes, una
+  entrada v3 (Node) o del meta nuevo `{current,previous}`
+  (Cloudflare) con la huella eliminada o vacía se aceptaba como
+  legado, y una huella presente pero malformada evitaba la
+  comprobación en Cloudflare. Ahora la compatibilidad sin huella
+  queda limitada a los formatos antiguos que nunca la guardaron
+  (Node v1 suelta y v2; meta Cloudflare antiguo de una sola
+  generación suelta), que la ganan al rotar. El formato nuevo exige
+  huella SHA-256 válida en actual y anterior: ausente, vacía o
+  malformada es `500 BACKUP_CORRUPT`, la otra copia sigue bajando
+  y subir no rota la corrupta. Una huella presente malformada es
+  corrupción en cualquier formato, también en los antiguos.
+- **Corrupción de Cloudflare probada en ejecución**: la prueba
+  local para wrangler, edita el almacenamiento del Durable Object
+  en su directorio temporal de persistencia (sqlite de miniflare,
+  sin datos reales) y rearranca contra el mismo directorio. Cubre
+  trozo de la actual dañado, huella eliminada del meta nuevo,
+  huella malformada y meta antiguo suelto sin huella aceptado y
+  rotando con huella; en cada corrupción la anterior restaura.
+  Necesita `node:sqlite` (Node 22.5+; el servidor vale desde 20):
+  sin él, esa prueba se salta declarándolo, no pasa en silencio.
+  Si el formato interno de miniflare cambiara, las aserciones de
+  patrón de la prueba fallan en voz alta.
+- **Metadatos coherentes**: una copia corrupta no se lista en
+  `GET ?meta=1` ni en Node ni en Cloudflare (en Cloudflare se
+  verifican trozos y huella antes de enseñarla); la otra sigue
+  listada y bajando.
 
 ## API (igual en Node y Cloudflare)
 
@@ -67,13 +98,15 @@ ChatGPT y ok de Amo antes de meterlo en una versión.
 - Node: un archivo por usuario con las dos copias juntas
   (`format: gba-cooplink-backups-v3`, cada entrada con su huella),
   temporal único verificado y sustitución atómica por renombrado.
-  Los formatos antiguos (copia suelta, v2 sin huella) se leen igual.
+  Los formatos antiguos (copia suelta v1, v2 sin huella) se leen
+  igual; el v3 exige huella válida en cada entrada (m369).
 - Cloudflare: el meta guarda las dos generaciones troceadas con su
   huella; los trozos se releen y verifican antes de escribir el
   meta al final, así un fallo a mitad deja intactas actual y
   anterior de antes. El barrido borra solo generaciones que no sean
   ni la actual ni la anterior. El meta antiguo (una generación
-  suelta) se lee como actual.
+  suelta) se lee como actual y es el único que puede venir sin
+  huella; el meta nuevo la exige válida (m369).
 
 ## Archivos tocados
 
@@ -84,21 +117,22 @@ ChatGPT y ok de Amo antes de meterlo en una versión.
 - `public/index.html` — botón «Bajar copia anterior de la nube».
 - `test/copia-nube.test.mjs` — rotación, una sola anterior, rechazo
   sin rotar, aislamiento, botón, huella, concurrencia, corrupción,
-  interrupción y publicación segura.
+  interrupción, publicación segura y huella exigida en v3 (m369).
 - `cloudflare/test/copia-nube.check.mjs` — Cloudflare local:
-  rotación/restauración y dos PUT simultáneos.
+  rotación/restauración, dos PUT simultáneos y corrupción del DO
+  en ejecución editando su persistencia temporal (m369).
 
 Diff completo contra producción 1.1.8 en
 `docs/COPIA-ANTERIOR-NUBE.diff`.
 
 ## Pruebas (en la copia aislada)
 
-- Focales de copia en la nube: **16/16**
+- Focales de copia en la nube: **21/21**
   (`node --test test/copia-nube.test.mjs`, servidor Node real).
-- Cloudflare local: **2/2**
+- Cloudflare local: **3/3**
   (`node --test cloudflare/test/copia-nube.check.mjs`, wrangler dev
-  --local sin cuenta).
-- Suite completa tras la corrección: **860/860**
+  --local sin cuenta; incluye corrupción del DO en ejecución).
+- Suite completa tras la corrección m369: **866/866**
   (`node --test --test-concurrency=1`; en paralelo los tres checks
   de wrangler local se pisan el puerto inspector entre sí, ajeno a
   este cambio).
